@@ -47,7 +47,11 @@ execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout "${SLEUTEL}" -out "$
 // ---------------------------------------------------------------------
 // 2. Webserver voor de app zelf (http://localhost geldt als "veilig")
 // ---------------------------------------------------------------------
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+// Zelfde bestandstypes als GitHub Pages gebruikt.
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json"
+};
 const appServer = http.createServer((req, res) => {
   const pad = decodeURIComponent(new URL(req.url, "http://x").pathname);
   const bestand = path.join(ROOT, pad === "/" ? "index.html" : pad);
@@ -851,6 +855,56 @@ async function main() {
     assert.match(tekst, /APPS_SCRIPT_URL is leeg/);
     assert.match(tekst, /Overgeslagen: er is geen Apps Script-URL ingevuld/);
     await r.context.close();
+  });
+
+  // --- P. Iconen, manifest en deelafbeelding (voor een tegel of snelkoppeling) ---
+  await test("iconen, manifest en deelafbeelding laden en hebben de juiste maten", async () => {
+    const { context, pagina, problemen, externe } = await nieuwePagina();
+    // Chromium zelf: wordt het manifest zonder fouten gelezen?
+    const cdp = await context.newCDPSession(pagina);
+    const manifest = await cdp.send("Page.getAppManifest");
+    assert.deepStrictEqual(manifest.errors, [], "manifest zonder fouten");
+    const gegevens = JSON.parse(manifest.data);
+    assert.strictEqual(gegevens.name, "Podcaststudio");
+
+    // Elk icoon uit het manifest en uit <head> moet laden met de opgegeven maat.
+    const uitkomst = await pagina.evaluate(async (iconen) => {
+      const laad = (src) => new Promise((klaar) => {
+        const img = new Image();
+        img.onload = () => klaar({ src, ok: true, b: img.naturalWidth, h: img.naturalHeight });
+        img.onerror = () => klaar({ src, ok: false });
+        img.src = src;
+      });
+      const uitHead = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')]
+        .map((l) => ({ src: l.href, sizes: l.getAttribute("sizes") || (l.rel === "apple-touch-icon" ? "180x180" : "any") }));
+      const alle = iconen.map((i) => ({ src: new URL(i.src, location.href).href, sizes: i.sizes })).concat(uitHead);
+      return Promise.all(alle.map(async (i) => Object.assign(await laad(i.src), { sizes: i.sizes })));
+    }, gegevens.icons);
+    for (const icoon of uitkomst) {
+      assert.ok(icoon.ok, "laadt niet: " + icoon.src);
+      if (icoon.sizes !== "any") assert.strictEqual(icoon.b + "x" + icoon.h, icoon.sizes, icoon.src);
+    }
+
+    // De deelafbeelding uit og:image moet bestaan en 1200x630 zijn.
+    const ogUrl = await pagina.getAttribute('meta[property="og:image"]', "content");
+    assert.match(ogUrl, /^https:\/\/fiete-onderw\.github\.io\/podcastmaker\/afbeeldingen\/deelafbeelding\.jpg$/);
+    const lokaal = ogUrl.replace("https://fiete-onderw.github.io/podcastmaker/", `http://localhost:${APP_POORT}/`);
+    const og = await pagina.evaluate((src) => new Promise((klaar) => {
+      const img = new Image();
+      img.onload = () => klaar(img.naturalWidth + "x" + img.naturalHeight);
+      img.onerror = () => klaar("fout");
+      img.src = src;
+    }), lokaal);
+    assert.strictEqual(og, "1200x630");
+    const grootte = fs.statSync(path.join(ROOT, "afbeeldingen", "deelafbeelding.jpg")).size;
+    assert.ok(grootte < 300 * 1024, "deelafbeelding kleiner dan 300 kB (voor WhatsApp-voorbeelden): " + grootte);
+
+    // Het logo in de kop is zichtbaar.
+    assert.strictEqual(await pagina.$eval(".logo-icoon", (img) => img.complete && img.naturalWidth > 0), true);
+    assert.deepStrictEqual(problemen, [], "geen fouten in de console (ook geen CSP-fouten)");
+    assert.deepStrictEqual(externe, [], "geen externe verzoeken");
+    console.log("      " + uitkomst.length + " iconen gecontroleerd, deelafbeelding " + og + ", " + Math.round(grootte / 1024) + " kB");
+    await context.close();
   });
 
   // --- J. Toetsenbord ---
