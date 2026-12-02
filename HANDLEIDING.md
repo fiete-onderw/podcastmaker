@@ -10,6 +10,7 @@ Trek er de eerste keer ongeveer een uur voor uit, inclusief het testen op een Ch
 - [b. Publiceren als web-app](#b-publiceren-als-web-app)
 - [c. Wat als "Anyone" niet kiesbaar is?](#c-wat-als-anyone-niet-kiesbaar-is)
 - [d. URL en code in config.js zetten, GitHub Pages aanzetten](#d-url-en-code-in-configjs-zetten-github-pages-aanzetten)
+- [Controlepagina: alles in één keer nakijken](#controlepagina-alles-in-één-keer-nakijken)
 - [e. De map delen met Ruben](#e-de-map-delen-met-ruben)
 - [f. Testchecklist op een school-Chromebook](#f-testchecklist-op-een-school-chromebook-vóór-de-les)
 - [g. Privacy: opnames verwijderen na het project](#g-privacy-opnames-verwijderen-na-het-project)
@@ -110,6 +111,8 @@ Chromebook (Chrome)                     Jouw Google-account
 > **Implementeren → Implementaties beheren** (*Manage deployments*) → **potloodje** → bij
 > **Versie** kies je **Nieuwe versie** → **Implementeren**. De URL blijft dan hetzelfde.
 > Kies je per ongeluk "Nieuwe implementatie", dan krijg je een **nieuwe URL** die je opnieuw in `config.js` moet zetten.
+> Op de [controlepagina](#controlepagina-alles-in-één-keer-nakijken) zie je welke **backendversie** er draait
+> (bovenaan in Code.gs staat `BACKEND_VERSIE`). Zo weet je zeker dat de nieuwste Code.gs actief is.
 
 ---
 
@@ -134,9 +137,20 @@ met de uitleg "lever ze in zoals de meester het heeft uitgelegd". Zorg dus dat j
 
 ## d. URL en code in config.js zetten, GitHub Pages aanzetten
 
+### Eerst één keer: de standaardbranch op `main` zetten
+
+De website wordt gemaakt vanaf de branch **`main`**. Pas je `config.js` aan op een andere branch,
+dan verandert de website niet. Zet daarom één keer de standaardbranch goed:
+
+1. Klik in de repository op **Settings** → **General**.
+2. Bij **Default branch** klik je op het **pijltjes-icoon** (⇄), kies **`main`** en klik op **Update**.
+3. Bevestig met **I understand, update the default branch**.
+
+Kijk bij het aanpassen van een bestand altijd even linksboven: daar moet **`main`** staan.
+
 ### config.js aanpassen (op github.com)
 
-1. Open de repository op github.com en klik op **`config.js`**.
+1. Open de repository op github.com, controleer dat linksboven **`main`** staat, en klik op **`config.js`**.
 2. Klik rechtsboven op het **potloodje** (*Edit this file*).
 3. Pas aan:
    - `APPS_SCRIPT_URL: "https://script.google.com/macros/s/…/exec",` ← jouw URL uit stap b.5, tussen de aanhalingstekens.
@@ -158,6 +172,39 @@ met de uitleg "lever ze in zoals de meester het heeft uitgelegd". Zorg dus dat j
    Laad de pagina op de Chromebook dan opnieuw met **Ctrl+Shift+R**.
 
 > Tip: maak van de link een korte snelkoppeling in Google Classroom, zodat kinderen niet hoeven te typen.
+
+---
+
+## Controlepagina: alles in één keer nakijken
+
+Zet achter de link van de site **`#controle`**, dus:
+**`https://fiete-onderw.github.io/podcastmaker/#controle`**
+
+Klik op **Start de controle**. De pagina kijkt na:
+
+1. **Instellingen in `config.js`:** de groepen, de Apps Script-URL (eindigt op `/exec`, niet de
+   `/dev`-testlink), of de code is aangepast, en of een opname van 10 minuten niet te groot wordt.
+2. **Deze browser en Chromebook:** kan hij opnemen, in welk formaat (AAC is het beste voor
+   telefoons), werkt automatisch bewaren, werkt de reservekopie en blijft het scherm aan.
+3. **De verbinding met Apps Script**, via precies dezelfde route als het inleveren:
+   - is Apps Script bereikbaar;
+   - is `GEDEELDE_CODE` gelijk;
+   - zijn de groepen in `config.js` en Code.gs gelijk;
+   - zijn de mailadressen ingevuld;
+   - is de Drive-map bereikbaar;
+   - hoeveel mails kunnen er vandaag nog weg.
+
+Er wordt **niets opgeslagen en geen mail verstuurd**. Met **Test de microfoon** hoor je in
+5 seconden of de microfoon geluid opvangt.
+
+- ✓ **In orde**: niets aan doen.
+- ! **Let op**: werkt wel, maar lees het even.
+- ✗ **Probleem**: eerst oplossen, anders gaat het in de les mis.
+
+> De controlepagina vervangt de testchecklist (stap f) **niet**. Hij controleert de instellingen,
+> maar een echte opname met inleveren en de mail kun je alleen zelf testen.
+
+Kinderen zien deze pagina niet, tenzij ze zelf `#controle` achter de link typen. Ze kunnen er niets kapotmaken.
 
 ---
 
@@ -184,6 +231,8 @@ Test op een **Chromebook van school**, op het **schoolnetwerk**, en ingelogd met
 leerkrachtaccounts; een test met jouw eigen account zegt dus niet alles.
 
 - [ ] **De pagina laadt** op het schoolnetwerk (de link uit stap d). Geen melding van het schoolfilter.
+- [ ] **De controlepagina** (`…/podcastmaker/#controle`) geeft **geen ✗ Problemen**, en
+      "Test de microfoon" geeft ✓.
 - [ ] **Kies een groep en een titel**, schrijf een kort script met twee sprekers. Zie je de woorden-teller, de geschatte spreektijd en de gekleurde sprekers?
 - [ ] **Herlaad de pagina** (F5). Staat het script er nog? (Groep kiezen → "teruggevonden".)
 - [ ] Klik op **Klaar, naar opnemen**. **Verschijnt de vraag om de microfoon te gebruiken?** Klik op Toestaan.
@@ -201,8 +250,13 @@ leerkrachtaccounts; een test met jouw eigen account zegt dus niet alles.
   3. Je moet "Oeps, het inleveren is niet gelukt" zien met **twee downloadknoppen**.
   4. Klik op beide. Open de map **Bestanden → Downloads**: speelt de opname af en staat het script in het .txt-bestand?
   5. Zet de wifi weer aan en klik op "Probeer nog een keer in te leveren". Nu moet het lukken.
+- [ ] **De reservekopie werkt:** neem 10 seconden op en **sluit het tabblad tijdens het opnemen**
+      (Chrome vraagt of je de pagina wilt verlaten: kies Verlaten). Open de link opnieuw. Zie je
+      **"Opname gevonden die nog niet is ingeleverd"**? Klik op **Terugzetten**, luister, en klik
+      daarna op Weggooien of lever hem in.
 - [ ] *(Aanrader)* **Eén lange opname van 10 minuten**: komt de waarschuwing na 9 minuten, stopt de
-      opname vanzelf na 10 minuten, en lukt het inleveren van zo'n groot bestand (±5 MB)?
+      opname vanzelf na 10 minuten, blijft het scherm al die tijd aan, en lukt het inleveren van zo'n
+      groot bestand (±5 MB)? Staat er na het inleveren "✓ Gecontroleerd: de opname is compleet aangekomen"?
 
 Lukt iets niet? Kijk bij [Problemen oplossen](#problemen-oplossen).
 
@@ -220,6 +274,7 @@ Bewaar ze niet langer dan nodig en deel ze niet buiten de school zonder toestemm
 | Jouw Google Drive | Audio + script (.txt) per groep | Verwijder de map **Podcasts groep 7-8** en leeg daarna de **Prullenbak** van Drive (anders blijven ze daar nog 30 dagen). |
 | Mailboxen van Gijs en Ruben | Het volledige script + links | Verwijder de mails "Podcast ingeleverd: …". |
 | De Chromebooks | Het script per groep (browsergeheugen) en eventuele downloads | Per groep: op het scriptscherm **Script wissen**. Of in Chrome: Instellingen → Privacy → Browsegegevens wissen. Verwijder bestanden uit **Downloads**. |
+| De Chromebooks | **Reservekopie** van opnames die nog niet zijn ingeleverd (browsergeheugen) | Wordt vanzelf gewist zodra de opname is ingeleverd of weggegooid. Staat er op het startscherm nog "Opname gevonden…"? Klik op **Weggooien**. Of wis de browsegegevens. |
 | Apps Script | Logboek met bestandsnamen (groep + titel) | Wordt door Google na een tijd vanzelf opgeschoond. |
 
 **Zet daarna de web-app uit**, zodat de URL niet meer werkt:
@@ -245,6 +300,9 @@ selecteer de implementatie → **Archiveren** (*Archive*).
 | Inleveren: "Apps Script meldt: De code klopt niet". | `GEDEELDE_CODE` verschilt tussen `config.js` en Code.gs. | Maak ze precies gelijk. Na een wijziging in Code.gs: **nieuwe versie** implementeren (stap b, tip). |
 | Inleveren: "Apps Script meldt: Onbekende groep". | `GROEPEN` en `GELDIGE_GROEPEN` verschillen. | Maak ze precies gelijk (en nieuwe versie implementeren). |
 | "Gelukt", maar geen mail. | Mailadressen niet ingevuld, of het dagelijkse mailquotum is op. | Voer `testInstellingen` uit in Apps Script en lees het logboek. Kijk bij **Uitvoeringen** (*Executions*) voor fouten. |
+| Tijdens het opnemen: "We horen bijna niets". | De microfoon hoort al 8 seconden niets: gedempt, verkeerde microfoon, of kinderen praten te zacht. | Kijk of de groene balk beweegt. ChromeOS: klok rechtsonder → pijltje bij het volume → kies de interne microfoon. |
+| Op het startscherm: "Opname gevonden die nog niet is ingeleverd". | De pagina ging dicht vóór het inleveren (crash, herladen, klep dicht). | Klik op **Terugzetten** en lever hem in, of op **Weggooien** als hij niet meer nodig is. |
+| Inleveren: "De opname is niet compleet aangekomen" of "beschadigd aangekomen". | De verbinding haperde tijdens het uploaden. Apps Script heeft het onvolledige bestand geweigerd. | Klik op "Probeer nog een keer in te leveren". |
 | De app zegt "nog niet goed ingesteld". | Tikfout in `config.js` (aanhalingsteken of komma). | Vergelijk met de originele `config.js` in de geschiedenis van GitHub. |
 
 ---
@@ -272,9 +330,19 @@ Dit hoef je niet te begrijpen om de app te gebruiken, maar het helpt bij problem
   `script.google.com` en `*.googleusercontent.com`, en laadt niets van andere websites (geen fonts,
   geen trackers, geen libraries).
 
+- **Compleet aangekomen?** De website stuurt ook het aantal bytes en een SHA-256-"vingerafdruk"
+  van de opname mee. Apps Script rekent die na. Klopt er ook maar één byte niet, dan weigert
+  Apps Script het bestand en kunnen de kinderen het opnieuw proberen.
+- **Geen dubbele bestanden.** Elke opname heeft een eigen nummer (`inleverId`). Komt het antwoord
+  van Apps Script niet aan terwijl de opname wél is opgeslagen, en proberen de kinderen het
+  opnieuw? Dan herkent Apps Script het nummer en slaat het niets dubbel op en mailt het niet nog eens.
+- **Reservekopie.** Tijdens het opnemen bewaart de browser elke seconde een stukje audio
+  (IndexedDB). Sluit de pagina onverwacht, dan kan de opname worden teruggezet.
+
 **Wat is wel en niet getest?** Dit patroon wordt veel gebruikt, en in de automatische test
 (`tests/e2e.test.js`) is het nagebootst met een nep-Apps Script-server die zich gedraagt zoals
-Google: 302-doorverwijzing met CORS-header. Die test bevestigt dat de browser **geen preflight**
+Google: 302-doorverwijzing met CORS-header. Die server draait de échte `Code.gs`, met een
+nagebootste Drive en Gmail. Die test bevestigt dat de browser **geen preflight**
 stuurt, de doorverwijzing volgt en het antwoord kan lezen. Of de échte Google-servers vandaag
 precies zo reageren, kon niet in de cloud worden getest. **Dat controleer je met de testchecklist
 (stap f) op school.** Werkt het daar niet, dan is de downloadroute altijd beschikbaar.

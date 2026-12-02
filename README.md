@@ -5,10 +5,17 @@ nemen het op terwijl het script als **autocue** in beeld staat, en leveren met �
 hun leerkrachten.
 
 - **Geen inloggen voor leerlingen**, geen externe libraries, fonts of trackers.
-- **Werk gaat niet verloren:** het script wordt automatisch bewaard; mislukt het inleveren,
-  dan verschijnen meteen downloadknoppen voor de opname en het script.
+- **Werk gaat niet verloren:**
+  - het script wordt automatisch bewaard;
+  - van elke opname staat tijdens het opnemen een reservekopie in de browser, die je kunt terugzetten;
+  - mislukt het inleveren, dan verschijnen meteen downloadknoppen voor de opname en het script.
+- **Inleveren wordt gecontroleerd:** Apps Script rekent na of de opname compleet is aangekomen
+  (SHA-256) en slaat bij een nieuwe poging niets dubbel op.
 
 👉 **Instellen? Lees [HANDLEIDING.md](HANDLEIDING.md)** (stap voor stap, voor beginners).
+
+👉 **Alles nakijken?** Open de site met **`#controle`** erachter
+(`https://fiete-onderw.github.io/podcastmaker/#controle`) en klik op "Start de controle".
 
 ## Bestanden
 
@@ -19,7 +26,7 @@ hun leerkrachten.
 | `app.js` | Alle logica, met Nederlandse uitleg in de code. |
 | `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
 | `apps-script/Code.gs` | De backend voor Google Apps Script: zet bestanden in Drive en stuurt een mail. |
-| `tests/` | Automatische tests (optioneel, voor wie wil controleren of alles nog werkt). |
+| `tests/` | Automatische tests (optioneel). `nep-google.js` laat de echte Code.gs draaien met een nagebootste Drive en Gmail. |
 
 ## Zo werkt het (kort)
 
