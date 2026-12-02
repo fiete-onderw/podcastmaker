@@ -484,6 +484,70 @@ body.is-aan-het-opnemen .autocue { box-shadow: 0 0 0 4px var(--rood); }
   margin-bottom: 0;
 }
 
+/* ---------- Opname terugzetten (startscherm) ---------- */
+.herstel {
+  border-color: #d88a00;
+  background: #fff8e6;
+  max-width: 900px;
+}
+.herstel h2 { margin-bottom: 4px; }
+.herstel p { margin: 0 0 10px; }
+.herstel-lijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.herstel-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-weight: 600;
+}
+.herstel-item span { flex: 1 1 320px; }
+
+.gecontroleerd { color: var(--groen); font-weight: 700; font-size: 0.95rem; }
+
+/* ---------- Controlepagina voor de meester ---------- */
+code {
+  font-family: ui-monospace, "Cascadia Mono", "Roboto Mono", monospace;
+  background: #ece8ff;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.controle-groep { max-width: 1000px; }
+.controle-lijst { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.controle-lijst .controle-item {
+  color: var(--tekst);
+  font-weight: 400;
+  margin: 0;
+}
+.controle-item {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+.controle-label {
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  text-align: center;
+  white-space: nowrap;
+}
+.controle-item.goed .controle-label { background: #e3f6e8; color: #145c2b; }
+.controle-item.letop .controle-label { background: #fff1cc; color: #5a3600; }
+.controle-item.fout .controle-label { background: #fde8ea; color: #6e0b17; }
+.controle-uitslag {
+  max-width: 1000px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 12px 18px;
+  border-radius: var(--hoek);
+  border: 3px solid var(--rand);
+  background: #fff;
+}
+.controle-uitslag.goed { border-color: var(--groen); background: #eefaf1; color: #145c2b; }
+.controle-uitslag.letop { border-color: #d88a00; background: #fff8e6; color: #5a3600; }
+.controle-uitslag.fout { border-color: var(--rood); background: #fde8ea; color: #6e0b17; }
+
 /* ---------- Bevestigingsvenster ---------- */
 dialog {
   border: 3px solid var(--hoofdkleur);

@@ -49,6 +49,10 @@ const CONFIG = {
   // Hoeveel minuten vóór het einde de waarschuwing verschijnt.
   WAARSCHUWING_MINUTEN_VOOR_EINDE: 1,
 
+  // Na hoeveel seconden stilte tijdens het opnemen de waarschuwing
+  // "We horen bijna niets" verschijnt.
+  STILTE_WAARSCHUWING_SECONDEN: 8,
+
   // Aftellen (3, 2, 1) voordat de opname echt begint. 0 = niet aftellen.
   AFTELLEN_SECONDEN: 3,
 

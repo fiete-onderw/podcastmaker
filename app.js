@@ -13,7 +13,8 @@
 //   8. Scherm 4: Terugluisteren
 //   9. Scherm 5: Inleveren bij Apps Script (en downloaden als het misgaat)
 //  10. Bevestigingsvenster
-//  11. Opstarten
+//  11. Controlepagina voor de meester (…/#controle)
+//  12. Opstarten
 // =====================================================================
 
 "use strict";
@@ -47,6 +48,11 @@ const LETTER = { standaard: 36, min: 20, max: 80, stap: 4 };
 
 // Hoeveel kleuren er zijn voor sprekers (zie .spreker-0 t/m .spreker-5 in style.css).
 const AANTAL_SPREKERKLEUREN = 6;
+
+// Onder dit geluidsniveau (0 = stil, 1 = heel hard) noemen we het "stil".
+// Is het tijdens het opnemen langer stil dan STILTE_WAARSCHUWING_SECONDEN
+// (config.js), dan krijgen de kinderen een waarschuwing.
+const STILTE_DREMPEL = 0.2;
 
 
 // =====================================================================
@@ -139,6 +145,10 @@ const toestand = {
   microfoonGehoord: false,
 
   // Opname
+  opnameId: null,         // uniek nummer van deze opname (reservekopie + inleveren)
+  stukjeNummer: 0,        // volgnummer van de stukjes voor de reservekopie
+  laatsteGeluid: 0,       // tijdstip waarop de microfoon voor het laatst iets hoorde
+  schermSlot: null,       // Wake Lock: houdt het scherm aan tijdens het opnemen
   recorder: null,         // de MediaRecorder
   stukjes: [],            // stukjes audio die binnenkomen tijdens het opnemen
   status: "uit",          // "uit" | "aftellen" | "opnemen" | "pauze" | "verwerken"
@@ -172,7 +182,7 @@ const toestand = {
 // 3. SCHERMEN WISSELEN
 // =====================================================================
 
-const SCHERMEN = ["start", "script", "opnemen", "luisteren", "inleveren"];
+const SCHERMEN = ["start", "script", "opnemen", "luisteren", "inleveren", "controle"];
 
 /**
  * Laat één scherm zien en verberg de rest.
@@ -186,8 +196,8 @@ function toonScherm(naam, zetFocus = true) {
   }
   document.body.dataset.scherm = naam;
 
-  // De stappenbalk bovenaan bijwerken.
-  const huidigeIndex = SCHERMEN.indexOf(naam);
+  // De stappenbalk bovenaan bijwerken (de controlepagina is geen stap).
+  const huidigeIndex = naam === "controle" ? -1 : SCHERMEN.indexOf(naam);
   document.querySelectorAll(".stappen li").forEach((li) => {
     const index = SCHERMEN.indexOf(li.dataset.stap);
     li.classList.toggle("klaar", index < huidigeIndex);
@@ -197,6 +207,14 @@ function toonScherm(naam, zetFocus = true) {
       li.removeAttribute("aria-current");
     }
   });
+
+  // Op het opnamescherm houden we het scherm aan (anders wordt het donker
+  // terwijl de kinderen voorlezen zonder iets aan te raken).
+  if (naam === "opnemen") {
+    houdSchermAan();
+  } else {
+    laatSchermLos();
+  }
 
   // Zet de focus op de kop van het nieuwe scherm, zodat toetsenbord- en
   // schermlezergebruikers meteen weten waar ze zijn.
@@ -732,6 +750,7 @@ function startGeluidsmeter(stroom) {
       vulling.className = "meter-vulling " + klasse;
       laatsteKlasse = klasse;
     }
+    if (niveau > STILTE_DREMPEL) toestand.laatsteGeluid = performance.now();
     if (!toestand.microfoonGehoord && niveau > 0.35) {
       toestand.microfoonGehoord = true;
       $("meter-tekst").textContent = "✓ De microfoon werkt!";
@@ -836,8 +855,15 @@ async function startOpname() {
 
   toestand.recorder = recorder;
   toestand.stukjes = [];
+  toestand.opnameId = nieuwId();
+  toestand.stukjeNummer = 0;
+  const opnameId = toestand.opnameId;
   recorder.addEventListener("dataavailable", (gebeurtenis) => {
-    if (gebeurtenis.data && gebeurtenis.data.size > 0) toestand.stukjes.push(gebeurtenis.data);
+    if (gebeurtenis.data && gebeurtenis.data.size > 0) {
+      toestand.stukjes.push(gebeurtenis.data);
+      // Ook in de reservekopie, voor als de pagina onverwacht sluit.
+      Reserve.voegStukjeToe(opnameId, toestand.stukjeNummer++, gebeurtenis.data, opgenomenSeconden());
+    }
   });
   recorder.addEventListener("stop", verwerkOpname);
   recorder.addEventListener("error", (gebeurtenis) => {
@@ -847,6 +873,17 @@ async function startOpname() {
 
   // Elke seconde een stukje opslaan in het geheugen.
   recorder.start(1000);
+  Reserve.begin({
+    id: opnameId,
+    groep: toestand.groep,
+    titel: toestand.titel,
+    script: toestand.script,
+    mimeType: recorder.mimeType || formaat || "audio/webm",
+    tijdstip: Date.now(),
+    seconden: 0,
+    klaar: false
+  });
+  toestand.laatsteGeluid = performance.now();
 
   toestand.opgenomenMs = 0;
   toestand.laatsteStart = performance.now();
@@ -869,6 +906,7 @@ function pauzeOfVerder() {
   } else if (toestand.status === "pauze" && recorder.state === "paused") {
     recorder.resume();
     toestand.laatsteStart = performance.now();
+    toestand.laatsteGeluid = performance.now(); // de pauze telt niet als stilte
     toestand.status = "opnemen";
   }
   zetKnoppen();
@@ -909,12 +947,14 @@ function verwerkOpname() {
   toestand.recorder = null;
 
   if (blob.size === 0) {
+    Reserve.verwijder(toestand.opnameId);
+    toestand.opnameId = null;
     toonMicrofoonFout("Er is niets opgenomen. Probeer het nog een keer. Lukt het niet? Vraag de meester.");
     zetKnoppen();
     return;
   }
 
-  gooiOpnameWeg(); // een eventuele oude opname opruimen
+  ruimOpnameOp(); // een eventuele oude opname uit het geheugen halen
   toestand.opnameBlob = blob;
   toestand.opnameUrl = URL.createObjectURL(blob);
   toestand.mimeType = type;
@@ -923,6 +963,7 @@ function verwerkOpname() {
   toestand.opnameTijdstip = new Date();
   toestand.ingeleverd = false;
   toestand.audioGedownload = false;
+  Reserve.markeerKlaar(toestand.opnameId, { seconden: toestand.duurSeconden, mimeType: type });
 
   stopMicrofoon(); // microfoon uit tijdens het terugluisteren
   toonLuisteren();
@@ -957,9 +998,22 @@ function werkTimerBij() {
       "! Rond jullie podcast af. Na " + alsDuurTekst(max) + " stopt de opname vanzelf.";
     melding.hidden = false;
   }
+  werkStilteBij();
   if (seconden >= max && toestand.status === "opnemen") {
     stopOpname("max");
   }
+}
+
+/**
+ * Hoort de microfoon al een tijdje niets tijdens het opnemen? Dan is er
+ * misschien iets mis (verkeerde microfoon, gedempt, te ver weg).
+ */
+function werkStilteBij() {
+  const melding = $("stilte-melding");
+  const grens = (CONFIG.STILTE_WAARSCHUWING_SECONDEN || 8) * 1000;
+  const teStil = toestand.status === "opnemen" && toestand.analyser !== null &&
+    performance.now() - toestand.laatsteGeluid > grens;
+  if (melding.hidden === teStil) melding.hidden = !teStil;
 }
 
 // ---------- 7f. Knoppen aan/uit zetten ----------
@@ -990,6 +1044,221 @@ function zetKnoppen() {
   statusTekst.textContent = teksten[status] || "";
   statusTekst.classList.toggle("rood", status === "opnemen");
   document.body.classList.toggle("is-aan-het-opnemen", status === "opnemen");
+  if (status !== "opnemen") $("stilte-melding").hidden = true;
+}
+
+
+// ---------- 7g. Reservekopie van de opname (IndexedDB) ----------
+//
+// Tijdens het opnemen bewaren we elke seconde een stukje audio in de
+// browser (IndexedDB). Sluit de pagina onverwacht (crash, herladen, klep
+// dicht, batterij leeg), dan kan de opname daarna worden teruggezet.
+// Na het inleveren (of als de kinderen hem weggooien) wissen we de kopie.
+// Lukt IndexedDB niet, dan werkt de app gewoon zonder reservekopie.
+
+const Reserve = (() => {
+  const DB_NAAM = "podcaststudio-reserve";
+  let databank = null;            // Promise met de geopende databank
+  let wachtrij = Promise.resolve(); // schrijfacties netjes na elkaar
+
+  function open() {
+    if (!window.indexedDB) return Promise.reject(new Error("IndexedDB ontbreekt"));
+    if (!databank) {
+      databank = new Promise((klaar, mislukt) => {
+        const verzoek = indexedDB.open(DB_NAAM, 1);
+        verzoek.onupgradeneeded = () => {
+          const db = verzoek.result;
+          db.createObjectStore("opnames", { keyPath: "id" });
+          db.createObjectStore("stukjes", { keyPath: ["opnameId", "volgnummer"] });
+        };
+        verzoek.onsuccess = () => klaar(verzoek.result);
+        verzoek.onerror = () => mislukt(verzoek.error);
+      }).catch((fout) => {
+        databank = null;
+        throw fout;
+      });
+    }
+    return databank;
+  }
+
+  /** Alle stukjes van één opname (volgnummer 0 t/m oneindig). */
+  function bereik(id) {
+    return IDBKeyRange.bound([id, 0], [id, Infinity]);
+  }
+
+  /** Voer werk uit in een transactie; geeft het resultaat als de transactie klaar is. */
+  async function transactie(modus, werk) {
+    const db = await open();
+    return new Promise((klaar, mislukt) => {
+      const tx = db.transaction(["opnames", "stukjes"], modus);
+      const uitkomst = {};
+      werk(tx.objectStore("opnames"), tx.objectStore("stukjes"), uitkomst);
+      tx.oncomplete = () => klaar(uitkomst.waarde);
+      tx.onerror = () => mislukt(tx.error);
+      tx.onabort = () => mislukt(tx.error);
+    });
+  }
+
+  /** Zet een schrijfactie in de rij; fouten melden we alleen in de console. */
+  function inRij(werk) {
+    wachtrij = wachtrij.then(werk).catch((fout) => console.warn("Reservekopie:", fout));
+    return wachtrij;
+  }
+
+  /** Pas de gegevens van een opname aan (als die nog bestaat). */
+  function pasAan(opnames, id, wijziging) {
+    const verzoek = opnames.get(id);
+    verzoek.onsuccess = () => {
+      if (verzoek.result) opnames.put(Object.assign(verzoek.result, wijziging));
+    };
+  }
+
+  return {
+    beschikbaar() {
+      return open().then(() => true, () => false);
+    },
+    begin(gegevens) {
+      return inRij(() => transactie("readwrite", (opnames) => opnames.put(gegevens)));
+    },
+    voegStukjeToe(id, volgnummer, blob, seconden) {
+      return inRij(() => transactie("readwrite", (opnames, stukjes) => {
+        stukjes.put({ opnameId: id, volgnummer: volgnummer, blob: blob });
+        pasAan(opnames, id, { seconden: Math.round(seconden) });
+      }));
+    },
+    markeerKlaar(id, wijziging) {
+      if (!id) return Promise.resolve();
+      return inRij(() => transactie("readwrite", (opnames) => {
+        pasAan(opnames, id, Object.assign({ klaar: true }, wijziging));
+      }));
+    },
+    verwijder(id) {
+      if (!id) return Promise.resolve();
+      return inRij(() => transactie("readwrite", (opnames, stukjes) => {
+        opnames.delete(id);
+        stukjes.delete(bereik(id));
+      }));
+    },
+    /** Alle opnames die nog niet zijn ingeleverd (nieuwste eerst). */
+    async lijst() {
+      await wachtrij;
+      const alle = await transactie("readonly", (opnames, stukjes, uitkomst) => {
+        const verzoek = opnames.getAll();
+        verzoek.onsuccess = () => { uitkomst.waarde = verzoek.result; };
+      });
+      return (alle || []).sort((a, b) => b.tijdstip - a.tijdstip);
+    },
+    /** Maak van de bewaarde stukjes weer één audiobestand. */
+    async laadOpname(id, mimeType) {
+      await wachtrij;
+      const stukken = await transactie("readonly", (opnames, stukjes, uitkomst) => {
+        const verzoek = stukjes.getAll(bereik(id));
+        verzoek.onsuccess = () => { uitkomst.waarde = verzoek.result; };
+      });
+      return new Blob((stukken || []).map((s) => s.blob), { type: mimeType });
+    }
+  };
+})();
+
+// ---------- 7h. Scherm aan houden tijdens het opnemen (Wake Lock) ----------
+
+async function houdSchermAan() {
+  if (!("wakeLock" in navigator) || toestand.schermSlot) return;
+  try {
+    const slot = await navigator.wakeLock.request("screen");
+    if (toestand.scherm !== "opnemen") { // intussen al weg van het opnamescherm
+      slot.release().catch(() => {});
+      return;
+    }
+    toestand.schermSlot = slot;
+    slot.addEventListener("release", () => {
+      if (toestand.schermSlot === slot) toestand.schermSlot = null;
+    });
+  } catch (fout) {
+    // Niet erg: dan kan het scherm wel donker worden. De controlepagina meldt dit.
+    console.warn("Scherm aan houden lukt niet:", fout);
+  }
+}
+
+function laatSchermLos() {
+  const slot = toestand.schermSlot;
+  toestand.schermSlot = null;
+  if (slot) slot.release().catch(() => {});
+}
+
+// ---------- 7i. Een opname terugzetten na een crash of herladen ----------
+
+/** Laat op het startscherm zien welke opnames nog niet zijn ingeleverd. */
+async function toonHerstelOpties() {
+  const vak = $("herstel");
+  const lijst = $("herstel-lijst");
+  let opnames = [];
+  try {
+    opnames = await Reserve.lijst();
+  } catch (fout) {
+    opnames = [];
+  }
+  lijst.replaceChildren();
+  vak.hidden = opnames.length === 0;
+
+  for (const opname of opnames) {
+    const item = document.createElement("li");
+    item.className = "herstel-item";
+    const tekst = document.createElement("span");
+    const wanneer = new Date(opname.tijdstip).toLocaleString("nl-NL", {
+      weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+    });
+    tekst.textContent = opname.groep + " – \"" + opname.titel + "\" (" +
+      alsDuurTekst(opname.seconden || 0) + ", " + wanneer + ")";
+    const terug = document.createElement("button");
+    terug.type = "button";
+    terug.className = "knop hoofdknop";
+    terug.textContent = "▶ Terugzetten";
+    terug.addEventListener("click", () => zetOpnameTerug(opname));
+    const weg = document.createElement("button");
+    weg.type = "button";
+    weg.className = "knop klein";
+    weg.textContent = "Weggooien";
+    weg.addEventListener("click", () => gooiReserveWeg(opname));
+    item.append(tekst, terug, weg);
+    lijst.append(item);
+  }
+}
+
+async function zetOpnameTerug(opname) {
+  const blob = await Reserve.laadOpname(opname.id, opname.mimeType);
+  if (blob.size === 0) {
+    await Reserve.verwijder(opname.id);
+    toonHerstelOpties();
+    return;
+  }
+  ruimOpnameOp();
+  toestand.groep = opname.groep;
+  toestand.titel = opname.titel;
+  toestand.script = opname.script || "";
+  toestand.opnameId = opname.id;
+  toestand.opnameBlob = blob;
+  toestand.opnameUrl = URL.createObjectURL(blob);
+  toestand.mimeType = blob.type || opname.mimeType;
+  toestand.extensie = extensieVoor(toestand.mimeType);
+  toestand.duurSeconden = opname.seconden || 0;
+  toestand.opnameTijdstip = new Date(opname.tijdstip);
+  toestand.stopReden = "hersteld";
+  if (CONFIG.GROEPEN.includes(opname.groep)) $("groep-keuze").value = opname.groep;
+  $("titel-invoer").value = opname.titel;
+  toonLuisteren();
+}
+
+async function gooiReserveWeg(opname) {
+  const zeker = await vraagBevestiging(
+    "Opname weggooien?",
+    "Weet je het zeker? De opname \"" + opname.titel + "\" van " + opname.groep +
+      " is dan echt weg. Dit kun je niet terugdraaien.",
+    "Ja, weggooien"
+  );
+  if (!zeker) return;
+  await Reserve.verwijder(opname.id);
+  toonHerstelOpties();
 }
 
 
@@ -1054,6 +1323,10 @@ function toonLuisteren() {
     melding.textContent = "De opname is vanzelf gestopt, want de " + CONFIG.MAX_MINUTEN +
       " minuten waren om. Alles tot nu toe is bewaard.";
     melding.hidden = false;
+  } else if (toestand.stopReden === "hersteld") {
+    melding.textContent = "Deze opname is teruggezet uit de reservekopie. Luister even of alles " +
+      "erop staat. Is hij goed? Lever hem dan in.";
+    melding.hidden = false;
   } else if (toestand.stopReden === "fout") {
     melding.textContent = "De opname is gestopt, omdat de microfoon wegviel. Wat er al " +
       "opgenomen was, is bewaard. Luister even of alles erop staat.";
@@ -1083,8 +1356,15 @@ function repareerSpelerDuur() {
   }
 }
 
-/** Ruim de huidige opname op (geheugen vrijmaken). */
+/** Gooi de huidige opname weg: uit het geheugen én uit de reservekopie. */
 function gooiOpnameWeg() {
+  if (toestand.opnameId) Reserve.verwijder(toestand.opnameId);
+  toestand.opnameId = null;
+  ruimOpnameOp();
+}
+
+/** Haal de huidige opname uit het geheugen (de reservekopie blijft staan). */
+function ruimOpnameOp() {
   const speler = $("speler");
   speler.pause();
   speler.removeAttribute("src");
@@ -1154,6 +1434,68 @@ function inleverFout(uitlegVoorMeester) {
   return fout;
 }
 
+/** Een uniek nummer voor elke opname (om dubbel inleveren te herkennen). */
+function nieuwId() {
+  if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * De "vingerafdruk" (SHA-256) van de opname. Apps Script rekent die na:
+ * is er onderweg ook maar één byte veranderd of weggevallen, dan klopt
+ * hij niet meer en weten we dat de opname niet goed is aangekomen.
+ */
+async function vingerafdruk(blob) {
+  if (!window.crypto || !crypto.subtle) return undefined;
+  const hash = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Stuur gegevens naar Apps Script en geef het JSON-antwoord terug.
+ * Gebruikt door het inleveren én door de controlepagina, zodat de
+ * controle precies dezelfde route test.
+ */
+async function stuurNaarAppsScript(gegevens, timeoutSeconden) {
+  const afbreker = new AbortController();
+  const wekker = setTimeout(() => afbreker.abort(), timeoutSeconden * 1000);
+
+  let antwoord;
+  try {
+    antwoord = await fetch(CONFIG.APPS_SCRIPT_URL.trim(), {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, // géén preflight!
+      body: JSON.stringify(gegevens),
+      redirect: "follow",       // volg de doorverwijzing naar googleusercontent.com
+      credentials: "omit",      // geen inloggegevens of cookies meesturen
+      referrerPolicy: "no-referrer",
+      signal: afbreker.signal
+    });
+  } catch (netwerkFout) {
+    if (netwerkFout.name === "AbortError") {
+      throw inleverFout("Apps Script gaf na " + timeoutSeconden +
+        " seconden geen antwoord (time-out). Misschien is het toch aangekomen: kijk in de map.");
+    }
+    throw inleverFout("Geen verbinding met Apps Script (" + netwerkFout.message + "). Mogelijke " +
+      "oorzaken: geen internet, schoolfilter, verkeerde URL, of de web-app staat niet op toegang 'Anyone'.");
+  } finally {
+    clearTimeout(wekker);
+  }
+
+  if (!antwoord.ok) {
+    throw inleverFout("Apps Script antwoordde met foutcode " + antwoord.status + ".");
+  }
+  const tekst = await antwoord.text();
+  try {
+    return JSON.parse(tekst);
+  } catch (fout) {
+    throw inleverFout("Apps Script stuurde geen JSON terug (misschien een inlogpagina). " +
+      "Controleer of de URL op /exec eindigt en of de toegang op 'Anyone' staat.");
+  }
+}
+
 async function leverIn() {
   if (!toestand.opnameBlob || toestand.bezigMetInleveren) return;
   toestand.bezigMetInleveren = true;
@@ -1174,8 +1516,10 @@ async function leverIn() {
     if (toestand.opnameBlob.size > MAX_UPLOAD_MB * 1024 * 1024) {
       throw inleverFout("De opname is groter dan " + MAX_UPLOAD_MB + " MB en kan niet worden geüpload.");
     }
+    // Elke opname houdt bij elke poging hetzelfde nummer. Zo maakt Apps
+    // Script geen dubbele bestanden als het antwoord de eerste keer niet aankwam.
+    if (!toestand.opnameId) toestand.opnameId = nieuwId();
 
-    const audioBase64 = await blobNaarBase64(toestand.opnameBlob);
     const gegevens = {
       code: CONFIG.GEDEELDE_CODE,
       groep: toestand.groep,
@@ -1183,48 +1527,18 @@ async function leverIn() {
       script: toestand.script,
       duurSeconden: toestand.duurSeconden,
       mimeType: toestand.mimeType,
-      audioBase64: audioBase64
+      inleverId: toestand.opnameId,
+      audioBytes: toestand.opnameBlob.size,               // voor de controle: compleet?
+      audioSha256: await vingerafdruk(toestand.opnameBlob), // voor de controle: onbeschadigd?
+      audioBase64: await blobNaarBase64(toestand.opnameBlob)
     };
 
-    // Stop met wachten als het te lang duurt.
-    const afbreker = new AbortController();
-    const wekker = setTimeout(() => afbreker.abort(), CONFIG.UPLOAD_TIMEOUT_SECONDEN * 1000);
-
-    let antwoord;
-    try {
-      antwoord = await fetch(CONFIG.APPS_SCRIPT_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" }, // géén preflight!
-        body: JSON.stringify(gegevens),
-        redirect: "follow",       // volg de doorverwijzing naar googleusercontent.com
-        credentials: "omit",      // geen inloggegevens of cookies meesturen
-        referrerPolicy: "no-referrer",
-        signal: afbreker.signal
-      });
-    } catch (netwerkFout) {
-      if (netwerkFout.name === "AbortError") {
-        throw inleverFout("Apps Script gaf na " + CONFIG.UPLOAD_TIMEOUT_SECONDEN +
-          " seconden geen antwoord (time-out). Misschien is het toch aangekomen: kijk in de map.");
-      }
-      throw inleverFout("Geen verbinding met Apps Script (" + netwerkFout.message + "). Mogelijke " +
-        "oorzaken: geen internet, schoolfilter, verkeerde URL, of de web-app staat niet op toegang 'Anyone'.");
-    } finally {
-      clearTimeout(wekker);
-    }
-
-    if (!antwoord.ok) {
-      throw inleverFout("Apps Script antwoordde met foutcode " + antwoord.status + ".");
-    }
-    const tekst = await antwoord.text();
-    let uitkomst;
-    try {
-      uitkomst = JSON.parse(tekst);
-    } catch (fout) {
-      throw inleverFout("Apps Script stuurde geen JSON terug (misschien een inlogpagina). " +
-        "Controleer of de URL op /exec eindigt en of de toegang op 'Anyone' staat.");
-    }
+    const uitkomst = await stuurNaarAppsScript(gegevens, CONFIG.UPLOAD_TIMEOUT_SECONDEN);
     if (!uitkomst || uitkomst.ok !== true) {
       throw inleverFout("Apps Script meldt: " + ((uitkomst && uitkomst.fout) || "onbekende fout"));
+    }
+    if (uitkomst.inleverId && uitkomst.inleverId !== toestand.opnameId) {
+      throw inleverFout("Apps Script gaf een antwoord voor een andere opname terug. Probeer het opnieuw.");
     }
     toonGelukt(uitkomst);
   } catch (fout) {
@@ -1248,6 +1562,20 @@ function toonGelukt(uitkomst) {
     details += " (Voor de meester: het bestand staat in Drive, maar de e-mail kon niet worden verstuurd.)";
   }
   $("gelukt-details").textContent = details;
+
+  // Extra zekerheid: Apps Script heeft nagerekend dat alles compleet is.
+  const controle = $("gelukt-controle");
+  if (uitkomst && uitkomst.gecontroleerd === true) {
+    controle.textContent = "✓ Gecontroleerd: de opname is compleet aangekomen (" +
+      Math.round((uitkomst.bytes || toestand.opnameBlob.size) / 1024) + " kB)." +
+      (uitkomst.dubbel ? " Hij was er al: er is niets dubbel opgeslagen." : "");
+    controle.hidden = false;
+  } else {
+    controle.hidden = true;
+  }
+
+  // Ingeleverd, dus de reservekopie op deze Chromebook is niet meer nodig.
+  Reserve.verwijder(toestand.opnameId);
   $("knop-naar-begin").hidden = false;
   $("kop-inleveren").focus();
 }
@@ -1307,6 +1635,7 @@ async function naarBegin() {
   gooiOpnameWeg();
   toestand.stopReden = "";
   toonScherm("start");
+  toonHerstelOpties();
 }
 
 
@@ -1334,7 +1663,341 @@ function vraagBevestiging(titel, tekst, jaTekst) {
 
 
 // =====================================================================
-// 11. OPSTARTEN
+// 11. CONTROLEPAGINA VOOR DE MEESTER (…/#controle)
+// =====================================================================
+//
+// Open https://<jouw-site>/#controle en klik op "Start de controle".
+// De pagina controleert config.js, deze browser en de echte verbinding
+// met Apps Script (met dezelfde route als het inleveren), maar slaat
+// niets op en verstuurt geen mail.
+
+const CONTROLE_STATUS = {
+  goed: { icoon: "✓", woord: "In orde" },
+  letop: { icoon: "!", woord: "Let op" },
+  fout: { icoon: "✗", woord: "Probleem" }
+};
+const STANDAARD_CODE = "verander-mij-podcast-2026";
+
+/** Maak een kopje met een lijst; geeft een functie om regels toe te voegen. */
+function controleGroep(vak, kop, telling) {
+  const sectie = document.createElement("section");
+  sectie.className = "kaart controle-groep";
+  const titel = document.createElement("h2");
+  titel.textContent = kop;
+  const lijst = document.createElement("ul");
+  lijst.className = "controle-lijst";
+  sectie.append(titel, lijst);
+  vak.append(sectie);
+
+  return function meld(status, wat, uitleg) {
+    telling[status] = (telling[status] || 0) + 1;
+    const regel = document.createElement("li");
+    regel.className = "controle-item " + status;
+    const label = document.createElement("span");
+    label.className = "controle-label";
+    label.textContent = CONTROLE_STATUS[status].icoon + " " + CONTROLE_STATUS[status].woord;
+    const tekst = document.createElement("span");
+    const sterk = document.createElement("strong");
+    sterk.textContent = wat;
+    tekst.append(sterk);
+    if (uitleg) tekst.append(document.createTextNode(" – " + uitleg));
+    regel.append(label, tekst);
+    lijst.append(regel);
+  };
+}
+
+function controleerInstellingen(meld) {
+  // Groepen
+  const groepen = Array.isArray(CONFIG.GROEPEN) ? CONFIG.GROEPEN : [];
+  const dubbel = groepen.filter((g, i) => groepen.indexOf(g) !== i);
+  if (groepen.length === 0) {
+    meld("fout", "Er staan geen groepen in GROEPEN.", "Vul de groepsnamen in config.js in.");
+  } else if (dubbel.length > 0) {
+    meld("fout", "Dubbele groepsnaam: " + dubbel.join(", ") + ".", "Elke groep moet een eigen naam hebben.");
+  } else if (groepen.some((g) => /[\\/:*?"<>|]/.test(g))) {
+    meld("letop", "Een groepsnaam bevat een teken als / : * ? \" < > |.",
+      "Die tekens vallen weg in bestandsnamen. Kies liever alleen letters, cijfers en spaties.");
+  } else {
+    meld("goed", groepen.length + " groepen:", groepen.join(", "));
+  }
+
+  // Apps Script-URL
+  const url = (CONFIG.APPS_SCRIPT_URL || "").trim();
+  if (!url) {
+    meld("letop", "APPS_SCRIPT_URL is leeg.",
+      "De app werkt nu in downloadstand: kinderen downloaden hun opname en script zelf (handleiding stap c).");
+  } else if (/\/dev(\?|$)/.test(url)) {
+    meld("fout", "Dit is de /dev-testlink van Apps Script.",
+      "Die werkt alleen als jij zelf bent ingelogd. Gebruik de web-app-URL die eindigt op /exec (handleiding stap b).");
+  } else if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    meld("fout", "De Apps Script-URL lijkt niet te kloppen.",
+      "Hij moet beginnen met https://script.google.com/ en eindigen op /exec.");
+  } else {
+    meld("goed", "De Apps Script-URL ziet er goed uit.", "Hij eindigt op /exec.");
+  }
+
+  // Gedeelde code
+  if (!CONFIG.GEDEELDE_CODE) {
+    meld("fout", "GEDEELDE_CODE is leeg.", "Vul in config.js en Code.gs dezelfde code in.");
+  } else if (CONFIG.GEDEELDE_CODE === STANDAARD_CODE) {
+    meld("letop", "GEDEELDE_CODE is nog de standaardcode.",
+      "Verander hem in config.js én in Code.gs (dezelfde code). Het is geen echte beveiliging, maar wel beter.");
+  } else {
+    meld("goed", "GEDEELDE_CODE is aangepast.", "");
+  }
+
+  // Tijden en grootte
+  const max = Number(CONFIG.MAX_MINUTEN);
+  const waarschuwing = Number(CONFIG.WAARSCHUWING_MINUTEN_VOOR_EINDE);
+  const wpm = Number(CONFIG.WOORDEN_PER_MINUUT);
+  if (!(max > 0 && max <= 30) || !(waarschuwing > 0 && waarschuwing < max) || !(wpm >= 60 && wpm <= 250)) {
+    meld("letop", "Controleer MAX_MINUTEN, WAARSCHUWING_MINUTEN_VOOR_EINDE en WOORDEN_PER_MINUUT.",
+      "Nu: " + CONFIG.MAX_MINUTEN + " min, " + CONFIG.WAARSCHUWING_MINUTEN_VOOR_EINDE + " min, " +
+      CONFIG.WOORDEN_PER_MINUUT + " woorden per minuut.");
+  } else {
+    meld("goed", "Maximaal " + max + " minuten opnemen.",
+      "Waarschuwing " + waarschuwing + " min van tevoren; spreektijd geschat met " + wpm + " woorden per minuut.");
+  }
+  const geschatMb = (Number(CONFIG.AUDIO_BITS_PER_SECONDE) * max * 60) / 8 / 1024 / 1024;
+  if (!(geschatMb > 0) || geschatMb > MAX_UPLOAD_MB) {
+    meld("fout", "Een opname van " + max + " minuten wordt te groot (ongeveer " + geschatMb.toFixed(1) + " MB).",
+      "Maximaal " + MAX_UPLOAD_MB + " MB. Verlaag AUDIO_BITS_PER_SECONDE of MAX_MINUTEN.");
+  } else {
+    meld("goed", "Een opname van " + max + " minuten is ongeveer " + geschatMb.toFixed(1).replace(".", ",") + " MB.",
+      "Dat past ruim (maximaal " + MAX_UPLOAD_MB + " MB).");
+  }
+}
+
+async function controleerBrowser(meld) {
+  if (!window.isSecureContext) {
+    meld("fout", "De pagina is niet via https geopend.", "Opnemen werkt alleen via https:// (of localhost).");
+  } else if (!browserKanOpnemen()) {
+    meld("fout", "Deze browser kan niet opnemen.", "Gebruik Google Chrome op de Chromebook.");
+  } else {
+    meld("goed", "Deze browser kan opnemen.", "");
+  }
+
+  if (typeof window.MediaRecorder === "function") {
+    const formaat = kiesOpnameFormaat();
+    if (formaat.startsWith("audio/mp4;codecs=mp4a")) {
+      meld("goed", "Opnameformaat: AAC in .m4a.", "Speelt op bijna alle telefoons en computers af.");
+    } else if (formaat.startsWith("audio/mp4")) {
+      meld("letop", "Opnameformaat: MP4 zonder AAC (meestal Opus in .m4a).",
+        "Speelt in Chrome af. Controleer of het bestand ook in Drive en op een telefoon afspeelt.");
+    } else if (formaat.startsWith("audio/webm")) {
+      meld("letop", "Opnameformaat: WebM (Opus).",
+        "Speelt in Chrome af, op een iPhone soms niet. Speelt Drive het niet af? Download het bestand.");
+    } else {
+      meld("letop", "De browser kiest zelf een opnameformaat.", "Test of het bestand afspeelt.");
+    }
+  }
+
+  const proefSleutel = "podcaststudio:v1:controle";
+  if (schrijfOpslag(proefSleutel, "ok") && leesOpslag(proefSleutel) === "ok") {
+    meld("goed", "Scripts worden automatisch bewaard.", "Ook na herladen of dichtklappen.");
+    try { localStorage.removeItem(proefSleutel); } catch (fout) { /* niet erg */ }
+  } else {
+    meld("fout", "Automatisch bewaren werkt niet in deze browser.",
+      "Is dit een incognitovenster of gastsessie? Gebruik een gewoon venster met een leerlingaccount.");
+  }
+
+  if (await Reserve.beschikbaar()) {
+    meld("goed", "Reservekopie van opnames werkt.",
+      "Sluit de pagina per ongeluk, dan kan de opname worden teruggezet.");
+  } else {
+    meld("letop", "Reservekopie van opnames werkt niet.",
+      "Opnemen kan wel, maar een opname is weg als de pagina sluit vóór het inleveren.");
+  }
+
+  if ("wakeLock" in navigator) {
+    meld("goed", "Het scherm blijft aan tijdens het opnemen.", "");
+  } else {
+    meld("letop", "Deze browser kan het scherm niet aan houden.",
+      "Het scherm kan donker worden tijdens lang voorlezen. Laat kinderen af en toe het touchpad aanraken.");
+  }
+
+  if (!navigator.onLine) {
+    meld("fout", "Deze Chromebook is niet met internet verbonden.", "");
+  }
+}
+
+async function controleerAppsScript(meld) {
+  if (!inleverenIngesteld()) {
+    meld("letop", "Overgeslagen: er is geen Apps Script-URL ingevuld.", "De app werkt in downloadstand.");
+    return;
+  }
+
+  const begin = performance.now();
+  let antwoord;
+  try {
+    antwoord = await stuurNaarAppsScript({ code: CONFIG.GEDEELDE_CODE, actie: "controle" }, 60);
+  } catch (fout) {
+    meld("fout", "Geen goed antwoord van Apps Script.", fout.voorMeester || fout.message);
+    return;
+  }
+  const seconden = ((performance.now() - begin) / 1000).toFixed(1).replace(".", ",");
+
+  if (!antwoord || antwoord.ok !== true) {
+    const bericht = (antwoord && antwoord.fout) || "onbekende fout";
+    if (/code klopt niet/i.test(bericht)) {
+      meld("goed", "Apps Script is bereikbaar.", "Antwoord in " + seconden + " seconden.");
+      meld("fout", "GEDEELDE_CODE is niet gelijk in config.js en Code.gs.", "Maak ze precies hetzelfde.");
+    } else if (/onbekende groep/i.test(bericht)) {
+      meld("goed", "Apps Script is bereikbaar.", "Antwoord in " + seconden + " seconden.");
+      meld("fout", "Er draait een oude versie van Code.gs.",
+        "Plak de nieuwste Code.gs en implementeer een nieuwe versie (handleiding stap b, tip).");
+    } else {
+      meld("fout", "Apps Script meldt: " + bericht, "");
+    }
+    return;
+  }
+
+  meld("goed", "Apps Script is bereikbaar en antwoordt.",
+    "Backendversie " + (antwoord.versie || "onbekend") + ", antwoord in " + seconden + " seconden.");
+  meld("goed", "GEDEELDE_CODE is gelijk in config.js en Code.gs.", "");
+
+  const hier = Array.isArray(CONFIG.GROEPEN) ? CONFIG.GROEPEN : [];
+  const daar = Array.isArray(antwoord.groepen) ? antwoord.groepen : [];
+  const alleenHier = hier.filter((g) => !daar.includes(g));
+  const alleenDaar = daar.filter((g) => !hier.includes(g));
+  if (alleenHier.length === 0 && alleenDaar.length === 0) {
+    meld("goed", "De groepen zijn gelijk in config.js en Code.gs.", "");
+  } else {
+    const delen = [];
+    if (alleenHier.length) delen.push("alleen in config.js: " + alleenHier.join(", "));
+    if (alleenDaar.length) delen.push("alleen in Code.gs: " + alleenDaar.join(", "));
+    meld("fout", "De groepen zijn niet gelijk.",
+      delen.join("; ") + ". Inleveren mislukt voor groepen die alleen in config.js staan.");
+  }
+
+  if (antwoord.ontvangersIngevuld) {
+    meld("goed", "Mailadressen (ONTVANGERS) zijn ingevuld.", "");
+  } else {
+    meld("fout", "Mailadressen (ONTVANGERS) zijn nog niet ingevuld in Code.gs.",
+      "Bestanden komen wel in Drive, maar er gaat geen mail weg.");
+  }
+
+  if (antwoord.mapBereikbaar) {
+    meld("goed", "De Drive-map is bereikbaar.", "");
+  } else {
+    meld("fout", "De Drive-map is niet bereikbaar.", "Kijk bij Uitvoeringen in Apps Script voor details.");
+  }
+
+  if (typeof antwoord.mailQuotum === "number") {
+    if (antwoord.mailQuotum < 20) {
+      meld("letop", "Apps Script kan vandaag nog maar " + antwoord.mailQuotum + " mails versturen.",
+        "Bij elke inlevering gaat er één mail weg.");
+    } else {
+      meld("goed", "Apps Script kan vandaag nog " + antwoord.mailQuotum + " mails versturen.", "");
+    }
+  }
+}
+
+async function voerControleUit() {
+  const knop = $("knop-controle-start");
+  const vak = $("controle-resultaten");
+  const samenvatting = $("controle-samenvatting");
+  knop.disabled = true;
+  vak.replaceChildren();
+  samenvatting.className = "controle-uitslag";
+  samenvatting.textContent = "Bezig met controleren…";
+  samenvatting.hidden = false;
+
+  const telling = { goed: 0, letop: 0, fout: 0 };
+  try {
+    controleerInstellingen(controleGroep(vak, "1. Instellingen in config.js", telling));
+    await controleerBrowser(controleGroep(vak, "2. Deze browser en Chromebook", telling));
+    await controleerAppsScript(controleGroep(vak, "3. Verbinding met Apps Script", telling));
+  } catch (fout) {
+    console.error("Controle mislukt:", fout);
+    controleGroep(vak, "Onverwachte fout", telling)("fout", "De controle zelf liep vast.", String(fout && fout.message));
+  }
+
+  if (telling.fout > 0) {
+    samenvatting.className = "controle-uitslag fout";
+    samenvatting.textContent = "✗ " + telling.fout + (telling.fout === 1 ? " probleem" : " problemen") +
+      " gevonden. Los " + (telling.fout === 1 ? "dat" : "die") + " eerst op en controleer opnieuw.";
+  } else if (telling.letop > 0) {
+    samenvatting.className = "controle-uitslag letop";
+    samenvatting.textContent = "! Geen problemen, wel " + telling.letop +
+      (telling.letop === 1 ? " aandachtspunt" : " aandachtspunten") + ". Lees ze even na.";
+  } else {
+    samenvatting.className = "controle-uitslag goed";
+    samenvatting.textContent = "✓ Alles in orde. Doe nu nog één echte proefopname met inleveren (handleiding stap f).";
+  }
+  knop.disabled = false;
+}
+
+/** Test 5 seconden lang of de microfoon geluid hoort. */
+async function testMicrofoonVoorControle() {
+  const knop = $("knop-controle-microfoon");
+  const uitslag = $("controle-microfoon-uitslag");
+  uitslag.hidden = false;
+  uitslag.className = "controle-uitslag";
+  if (!browserKanOpnemen()) {
+    uitslag.className = "controle-uitslag fout";
+    uitslag.textContent = "✗ Deze browser kan niet opnemen. Gebruik Google Chrome.";
+    return;
+  }
+  knop.disabled = true;
+  uitslag.textContent = "Praat 5 seconden hardop, op de afstand waarop de kinderen straks praten…";
+
+  let stroom = null;
+  let context = null;
+  try {
+    stroom = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const AudioContextKlasse = window.AudioContext || window.webkitAudioContext;
+    context = new AudioContextKlasse();
+    if (context.state === "suspended") await context.resume();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    context.createMediaStreamSource(stroom).connect(analyser);
+    const metingen = new Float32Array(analyser.fftSize);
+    let piek = -100;
+    const einde = performance.now() + 5000;
+    while (performance.now() < einde) {
+      analyser.getFloatTimeDomainData(metingen);
+      let som = 0;
+      for (let i = 0; i < metingen.length; i++) som += metingen[i] * metingen[i];
+      piek = Math.max(piek, 20 * Math.log10(Math.sqrt(som / metingen.length) || 0.000001));
+      await wacht(100);
+    }
+    const spoor = stroom.getAudioTracks()[0];
+    const naam = (spoor && spoor.label) || "onbekende microfoon";
+    if (piek > -36) {
+      uitslag.className = "controle-uitslag goed";
+      uitslag.textContent = "✓ De microfoon werkt (" + naam + "; hardste geluid " + Math.round(piek) + " dB).";
+    } else if (piek > -60) {
+      uitslag.className = "controle-uitslag letop";
+      uitslag.textContent = "! De microfoon hoort maar heel weinig (" + naam + "; " + Math.round(piek) +
+        " dB). Praat harder, kom dichterbij, of kies in ChromeOS een andere microfoon.";
+    } else {
+      uitslag.className = "controle-uitslag fout";
+      uitslag.textContent = "✗ De microfoon hoort niets (" + naam + "). Is hij gedempt of is de " +
+        "verkeerde microfoon gekozen? (ChromeOS: klok rechtsonder → pijltje bij het volume.)";
+    }
+  } catch (fout) {
+    uitslag.className = "controle-uitslag fout";
+    uitslag.textContent = "✗ " + uitlegBijMicrofoonFout(fout);
+  } finally {
+    if (stroom) stroom.getTracks().forEach((spoor) => spoor.stop());
+    if (context) context.close().catch(() => {});
+    knop.disabled = false;
+  }
+}
+
+/** Laat de controlepagina zien als het adres eindigt op #controle. */
+function volgAdres() {
+  if (location.hash === "#controle") {
+    if (toestand.status === "uit") toonScherm("controle");
+  } else if (toestand.scherm === "controle") {
+    toonScherm("start");
+  }
+}
+
+
+// =====================================================================
+// 12. OPSTARTEN
 // =====================================================================
 
 /** Controleer of config.js goed is ingevuld. Geeft een lijst problemen. */
@@ -1403,6 +2066,16 @@ function koppelKnoppen() {
   $("download-script").addEventListener("click", () => downloadGeklikt("script"));
   $("klein-download-script").addEventListener("click", () => downloadGeklikt("script"));
 
+  // Controlepagina
+  $("knop-controle-start").addEventListener("click", voerControleUit);
+  $("knop-controle-microfoon").addEventListener("click", testMicrofoonVoorControle);
+  window.addEventListener("hashchange", volgAdres);
+
+  // Scherm weer aan houden als de kinderen terugkomen naar dit tabblad.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && toestand.scherm === "opnemen") houdSchermAan();
+  });
+
   // Bevestigingsvenster
   $("bevestig-ja").addEventListener("click", () => $("bevestig-dialoog").close("ja"));
   $("bevestig-nee").addEventListener("click", () => $("bevestig-dialoog").close("nee"));
@@ -1453,6 +2126,8 @@ function start() {
   }
 
   toonScherm("start", false);
+  toonHerstelOpties();
+  if (location.hash === "#controle") volgAdres();
 }
 
 start();

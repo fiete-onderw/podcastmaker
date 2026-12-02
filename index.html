@@ -45,6 +45,14 @@
       <p class="intro">Jullie gaan een eigen podcast maken. Eerst schrijven jullie een script,
         daarna nemen jullie het op en dan leveren jullie het in.</p>
 
+      <!-- Alleen zichtbaar als er een opname is die nog niet is ingeleverd
+           (bijvoorbeeld na een crash of als de pagina per ongeluk dichtging). -->
+      <div id="herstel" class="kaart herstel" role="region" aria-labelledby="herstel-kop" hidden>
+        <h2 id="herstel-kop">Opname gevonden die nog niet is ingeleverd</h2>
+        <p>Deze opname staat nog bewaard op deze Chromebook. Is hij van jullie? Zet hem terug en lever hem in.</p>
+        <ul id="herstel-lijst" class="herstel-lijst"></ul>
+      </div>
+
       <div class="kaart formulier">
         <label for="groep-keuze">Wie zijn jullie?</label>
         <select id="groep-keuze">
@@ -131,6 +139,10 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       </div>
 
       <div id="opname-waarschuwing" class="melding waarschuwing" role="alert" hidden></div>
+      <div id="stilte-melding" class="melding waarschuwing" role="alert" hidden>
+        🔇 We horen bijna niets. Praten jullie hard genoeg en dicht bij de Chromebook?
+        Beweegt de groene balk niet? Vraag dan de meester.
+      </div>
 
       <div id="mic-fout" class="melding fout" role="alert" hidden>
         <p id="mic-fout-tekst"></p>
@@ -184,6 +196,24 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       </p>
     </section>
 
+    <!-- ============ CONTROLEPAGINA VOOR DE MEESTER (…/#controle) ============ -->
+    <section id="scherm-controle" class="scherm" aria-labelledby="kop-controle" hidden>
+      <h1 id="kop-controle" tabindex="-1">Controle voor de meester</h1>
+      <p class="intro">Deze pagina controleert of alles klaarstaat: de instellingen in
+        <code>config.js</code>, deze browser, en de verbinding met Apps Script. Er wordt
+        niets opgeslagen en er gaat geen mail weg. Doe dit op een Chromebook van school,
+        met een leerlingaccount, op het schoolnetwerk.</p>
+      <div class="knoppenrij">
+        <button id="knop-controle-start" class="knop groot hoofdknop" type="button">Start de controle</button>
+        <button id="knop-controle-microfoon" class="knop groot" type="button">Test de microfoon (5 seconden)</button>
+        <span class="vuller"></span>
+        <a class="knop" href="#">← Naar de Podcaststudio</a>
+      </div>
+      <p id="controle-microfoon-uitslag" class="controle-uitslag" role="status" hidden></p>
+      <p id="controle-samenvatting" class="controle-uitslag" role="status" hidden></p>
+      <div id="controle-resultaten"></div>
+    </section>
+
     <!-- ============ SCHERM 5: INLEVEREN ============ -->
     <section id="scherm-inleveren" class="scherm" aria-labelledby="kop-inleveren" hidden>
       <h1 id="kop-inleveren" tabindex="-1">Inleveren</h1>
@@ -200,6 +230,7 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         <p class="vinkje-groot" aria-hidden="true">✓</p>
         <p class="groot-tekst">Gelukt! Jullie podcast is ingeleverd.</p>
         <p id="gelukt-details"></p>
+        <p id="gelukt-controle" class="gecontroleerd" hidden></p>
         <p>Goed gedaan! 🎉</p>
       </div>
 
