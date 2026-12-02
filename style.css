@@ -1,0 +1,513 @@
+/* =====================================================================
+   PODCASTSTUDIO – style.css
+   Geen externe fonts of libraries: alleen de lettertypes die al op de
+   Chromebook staan. Ontworpen voor een scherm van 1366 x 768.
+   ===================================================================== */
+
+/* ---------- Kleuren en maten op één plek ---------- */
+:root {
+  --achtergrond: #f4f2fb;
+  --kaart: #ffffff;
+  --tekst: #1d1b2e;
+  --tekst-zacht: #4a4760;
+  --hoofdkleur: #4b2fd0;        /* paars: belangrijkste knoppen */
+  --hoofdkleur-donker: #36209e;
+  --rood: #c3162a;              /* opnemen */
+  --rood-donker: #9a0f20;
+  --groen: #1b7a3a;
+  --oranje-tekst: #8a4b00;
+  --rand: #d8d4ea;
+  --focus: #ffbf00;             /* goed zichtbare focusrand */
+  --autocue-achtergrond: #14161f;
+  --cue-grootte: 36px;
+  --hoek: 14px;
+}
+
+* { box-sizing: border-box; }
+
+/* Het "hidden"-kenmerk moet altijd winnen. */
+[hidden] { display: none !important; }
+
+html, body { margin: 0; }
+
+body {
+  font-family: system-ui, "Roboto", "Segoe UI", "Noto Sans", Arial, sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--tekst);
+  background: var(--achtergrond);
+}
+
+/* ---------- Focus: altijd goed zien waar je bent met het toetsenbord ---------- */
+:focus-visible {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px #1d1b2e;
+}
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
+
+/* Link om meteen naar de inhoud te springen (alleen zichtbaar met Tab). */
+.skiplink {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  background: var(--kaart);
+  padding: 8px 14px;
+  border-radius: 8px;
+  z-index: 100;
+}
+.skiplink:focus { top: 8px; }
+
+.visueel-verborgen {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Kop met stappen ---------- */
+.kop {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 28px;
+  background: var(--hoofdkleur);
+  color: #fff;
+}
+.logo {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.stappen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stappen li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  color: #e4defc;
+  border: 2px solid transparent;
+}
+.stappen li.klaar { color: #fff; }
+.stappen li.klaar::after { content: " ✓"; }
+.stappen li[aria-current="step"] {
+  background: #fff;
+  color: var(--hoofdkleur-donker);
+  font-weight: 700;
+}
+
+/* ---------- Algemene opbouw ---------- */
+main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 28px 28px;
+}
+h1 {
+  font-size: 2rem;
+  margin: 8px 0 12px;
+  line-height: 1.2;
+}
+h2 { font-size: 1.3rem; margin: 0 0 8px; }
+.intro { font-size: 1.15rem; margin-top: 0; max-width: 60ch; }
+
+.kaart {
+  background: var(--kaart);
+  border: 2px solid var(--rand);
+  border-radius: var(--hoek);
+  padding: 20px 24px;
+  margin-bottom: 16px;
+}
+.midden { text-align: center; }
+
+.knoppenrij {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.knoppenrij.rechts { justify-content: flex-end; }
+.vuller { flex: 1 1 auto; }
+
+/* ---------- Knoppen ---------- */
+.knop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 20px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--tekst);
+  background: #fff;
+  border: 3px solid var(--hoofdkleur);
+  border-radius: var(--hoek);
+  cursor: pointer;
+  text-decoration: none;
+}
+.knop:hover:not(:disabled) { background: #ece8ff; }
+.knop:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.knop.groot {
+  min-height: 60px;
+  padding: 10px 28px;
+  font-size: 1.25rem;
+}
+.knop.klein {
+  min-height: 40px;
+  font-size: 0.95rem;
+  border-width: 2px;
+  font-weight: 600;
+}
+.knop.hoofdknop {
+  background: var(--hoofdkleur);
+  border-color: var(--hoofdkleur);
+  color: #fff;
+}
+.knop.hoofdknop:hover:not(:disabled) { background: var(--hoofdkleur-donker); }
+.knop.opnemen {
+  background: var(--rood);
+  border-color: var(--rood);
+  color: #fff;
+}
+.knop.opnemen:hover:not(:disabled) { background: var(--rood-donker); }
+.knop.stopknop { border-color: var(--tekst); }
+.knop.verder { background: #e3f6e8; border-color: var(--groen); }
+.knop.gevaar {
+  background: var(--rood);
+  border-color: var(--rood);
+  color: #fff;
+}
+
+/* ---------- Meldingen ---------- */
+.melding {
+  border-radius: var(--hoek);
+  padding: 12px 18px;
+  margin: 10px 0;
+  font-weight: 600;
+  border: 3px solid;
+}
+.melding p { margin: 0 0 8px; }
+.melding.fout { background: #fde8ea; border-color: var(--rood); color: #6e0b17; }
+.melding.waarschuwing { background: #fff4d6; border-color: #d88a00; color: #5a3600; font-size: 1.2rem; }
+.melding.info { background: #e8f0ff; border-color: #3460c9; color: #142b66; }
+.foutje { color: var(--rood-donker); font-weight: 700; margin: 8px 0 0; }
+.goed { color: var(--groen); font-weight: 700; margin: 8px 0 0; }
+
+/* ---------- Scherm 1: Start ---------- */
+.formulier {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+.formulier label { font-weight: 700; font-size: 1.15rem; margin-top: 6px; }
+select, input[type="text"] {
+  font: inherit;
+  font-size: 1.2rem;
+  padding: 12px 14px;
+  border: 3px solid var(--rand);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--tekst);
+  min-height: 56px;
+}
+select:focus-visible, input[type="text"]:focus-visible, textarea:focus-visible {
+  border-color: var(--hoofdkleur);
+}
+
+/* ---------- Scherm 2: Script ---------- */
+.script-raster {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.uitleg { font-size: 1rem; margin: 0; }
+.uitleg p { margin: 0 0 10px; }
+.voorbeeld-kop { font-weight: 700; margin-bottom: 4px !important; }
+.voorbeeld {
+  font-family: inherit;
+  white-space: pre-wrap;
+  background: #f1eefc;
+  border-left: 6px solid var(--hoofdkleur);
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 0 0 10px;
+  font-size: 0.98rem;
+}
+.schrijfvak { display: flex; flex-direction: column; }
+.schrijfvak-label { font-weight: 700; font-size: 1.15rem; margin-bottom: 6px; }
+textarea {
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1.6;
+  width: 100%;
+  min-height: 300px;
+  height: calc(100vh - 360px);
+  max-height: 640px;
+  padding: 14px 16px;
+  border: 3px solid var(--rand);
+  border-radius: 10px;
+  resize: vertical;
+  color: var(--tekst);
+  background: #fff;
+}
+.script-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--tekst-zacht);
+}
+.opgeslagen { color: var(--groen); }
+.opgeslagen.mislukt { color: var(--rood-donker); }
+.sprekers-lijst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sprekers-label { font-weight: 700; }
+.sprekers-tip { color: var(--oranje-tekst); font-weight: 600; }
+.spreker-chip {
+  background: var(--autocue-achtergrond);
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+/* ---------- Kleuren per spreker (op donkere achtergrond, contrast > 9:1) ---------- */
+.spreker-0 { color: #ffd966; --sprekerkleur: #ffd966; } /* geel */
+.spreker-1 { color: #7fd8ff; --sprekerkleur: #7fd8ff; } /* lichtblauw */
+.spreker-2 { color: #ffa3cf; --sprekerkleur: #ffa3cf; } /* roze */
+.spreker-3 { color: #9feb9f; --sprekerkleur: #9feb9f; } /* lichtgroen */
+.spreker-4 { color: #ffbd80; --sprekerkleur: #ffbd80; } /* oranje */
+.spreker-5 { color: #cdbfff; --sprekerkleur: #cdbfff; } /* lila */
+
+/* ---------- Scherm 3: Opnemen ---------- */
+/* Op het opnamescherm is alles compacter, zodat het script veel ruimte krijgt. */
+body[data-scherm="opnemen"] .kop { padding: 6px 28px; }
+body[data-scherm="opnemen"] .logo { font-size: 1.1rem; }
+/* De pagina is op dit scherm precies zo hoog als het venster; het script
+   (autocue) krijgt alle ruimte die overblijft en scrolt zelf. */
+body[data-scherm="opnemen"] {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+body[data-scherm="opnemen"] main {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 20px 12px;
+}
+#scherm-opnemen:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bedieningsbalk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  background: var(--kaart);
+  border: 2px solid var(--rand);
+  border-radius: var(--hoek);
+  padding: 10px 16px;
+}
+.opnameknoppen { display: flex; gap: 10px; flex-wrap: wrap; }
+.opnameknoppen .knop { min-width: 150px; }
+
+.timer-blok { text-align: center; }
+.timer {
+  font-size: 2.4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.timer.opneemt { color: var(--rood); }
+.timer.bijna { color: #b35c00; }
+.timer-max { font-size: 0.95rem; color: var(--tekst-zacht); }
+
+.status-blok { flex: 1 1 260px; min-width: 240px; }
+.opname-status { font-weight: 800; font-size: 1.1rem; }
+.opname-status.rood { color: var(--rood); }
+.meter-rij { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.meter-label { font-weight: 600; font-size: 0.95rem; }
+.meter {
+  flex: 1;
+  height: 18px;
+  background: #e6e3f0;
+  border: 2px solid #8f8aa8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.meter-vulling {
+  height: 100%;
+  width: 100%;
+  background: #2f9e55;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.meter-vulling.zacht { background: #7cbf8e; }
+.meter-vulling.goed { background: #2f9e55; }
+.meter-vulling.hard { background: #e0661a; }
+.meter-tekst { font-size: 0.95rem; color: var(--tekst-zacht); font-weight: 600; }
+
+.autocue-instellingen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 0;
+}
+.autocue-instellingen .knop {
+  min-height: 44px;
+  padding: 4px 14px;
+}
+.instelling-label { font-weight: 700; }
+.vinkje {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border: 2px solid var(--rand);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.vinkje input { width: 24px; height: 24px; margin: 0; }
+input[type="range"] { width: 130px; height: 28px; accent-color: var(--hoofdkleur); }
+.scroll-uitleg { font-size: 0.85rem; color: var(--tekst-zacht); }
+
+/* De autocue zelf: groot, donker, rustig. */
+.autocue {
+  flex: 1 1 auto;
+  min-height: 140px;
+  overflow-y: auto;
+  background: var(--autocue-achtergrond);
+  color: #f2f2f2;
+  border-radius: var(--hoek);
+  padding: 20px 32px;
+  font-size: var(--cue-grootte);
+  line-height: 1.45;
+}
+.cue-regel {
+  margin: 0 0 0.45em;
+  padding-left: 0.4em;
+  border-left: 8px solid var(--sprekerkleur, transparent);
+}
+.cue-naam { font-weight: 800; }
+.cue-zonder-naam { color: #f2f2f2; border-left-color: #6b6f80; }
+.cue-leeg { margin: 0; height: 0.6em; }
+.cue-einde { height: 60%; }
+
+/* Rood randje om het script tijdens het opnemen. */
+body.is-aan-het-opnemen .autocue { box-shadow: 0 0 0 4px var(--rood); }
+
+/* ---------- Aftellen ---------- */
+.aftellen {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 31, 0.88);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.aftellen-getal { font-size: 9rem; line-height: 1; font-weight: 900; }
+
+/* ---------- Scherm 4: Terugluisteren ---------- */
+.luister-kaart { max-width: 820px; }
+.luister-info { font-size: 1.15rem; margin-top: 0; }
+#speler { width: 100%; height: 54px; }
+.tip { color: var(--tekst-zacht); margin-bottom: 0; }
+.kleine-downloads {
+  font-size: 0.95rem;
+  color: var(--tekst-zacht);
+  margin-top: 24px;
+}
+.kleine-link { color: var(--hoofdkleur-donker); font-weight: 600; }
+
+/* ---------- Scherm 5: Inleveren ---------- */
+.groot-tekst { font-size: 1.6rem; font-weight: 800; margin: 8px 0; }
+.draaier {
+  width: 64px;
+  height: 64px;
+  margin: 8px auto;
+  border: 8px solid #e1dcf7;
+  border-top-color: var(--hoofdkleur);
+  border-radius: 50%;
+  animation: draai 1s linear infinite;
+}
+@keyframes draai { to { transform: rotate(360deg); } }
+.gelukt { border-color: var(--groen); background: #eefaf1; }
+.vinkje-groot {
+  font-size: 5rem;
+  line-height: 1;
+  color: var(--groen);
+  margin: 0;
+  font-weight: 900;
+}
+.mislukt { border-color: #d88a00; background: #fffaf0; }
+.download-knoppen .knop { min-width: 300px; }
+.voor-meester {
+  font-size: 0.9rem;
+  color: var(--tekst-zacht);
+  border-top: 1px solid var(--rand);
+  padding-top: 8px;
+  margin-bottom: 0;
+}
+
+/* ---------- Bevestigingsvenster ---------- */
+dialog {
+  border: 3px solid var(--hoofdkleur);
+  border-radius: var(--hoek);
+  padding: 24px 28px;
+  max-width: 560px;
+  color: var(--tekst);
+}
+dialog::backdrop { background: rgba(20, 22, 31, 0.6); }
+dialog h2 { font-size: 1.5rem; }
+dialog p { font-size: 1.15rem; }
+
+/* ---------- Kleinere schermen ---------- */
+@media (max-width: 900px) {
+  .script-raster { grid-template-columns: 1fr; }
+  .kop { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-height: 700px) {
+  h1 { font-size: 1.6rem; margin: 4px 0 8px; }
+  .kaart { padding: 14px 18px; }
+  textarea { height: calc(100vh - 330px); min-height: 220px; }
+}
+
+/* ---------- Minder beweging als de gebruiker dat wil ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .draaier { animation-duration: 3s; }
+}

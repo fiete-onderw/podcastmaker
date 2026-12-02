@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Privacy: stuur nooit door van welke pagina een verzoek komt. -->
+  <meta name="referrer" content="no-referrer">
+  <!--
+    Beveiliging en privacy (Content-Security-Policy):
+    - De pagina laadt ALLEEN bestanden van haar eigen website ('self').
+    - Verbinding maken mag alleen met Google Apps Script (inleveren).
+      script.google.com stuurt het antwoord door naar *.googleusercontent.com,
+      daarom staat die er ook bij.
+    - Audio afspelen mag vanaf "blob:" (de opname in het geheugen).
+    Zo kan er nooit per ongeluk een tracker, font of library van buiten laden.
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src https://script.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Podcaststudio</title>
+  <!-- Een leeg icoon, zodat de browser niet naar favicon.ico gaat zoeken. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-scherm="start">
+  <a class="skiplink" href="#hoofd">Ga meteen naar de inhoud</a>
+
+  <header class="kop">
+    <p class="logo"><span aria-hidden="true">🎙️</span> Podcaststudio</p>
+    <ol class="stappen" aria-label="Stappen">
+      <li data-stap="start">1. Start</li>
+      <li data-stap="script">2. Script</li>
+      <li data-stap="opnemen">3. Opnemen</li>
+      <li data-stap="luisteren">4. Luisteren</li>
+      <li data-stap="inleveren">5. Inleveren</li>
+    </ol>
+  </header>
+
+  <main id="hoofd">
+    <!-- Deze melding verschijnt alleen als de browser niet kan opnemen. -->
+    <div id="melding-browser" class="melding fout" role="alert" hidden></div>
+
+    <!-- ============ SCHERM 1: START ============ -->
+    <section id="scherm-start" class="scherm" aria-labelledby="kop-start">
+      <h1 id="kop-start" tabindex="-1">Welkom in de Podcaststudio!</h1>
+      <p class="intro">Jullie gaan een eigen podcast maken. Eerst schrijven jullie een script,
+        daarna nemen jullie het op en dan leveren jullie het in.</p>
+
+      <div class="kaart formulier">
+        <label for="groep-keuze">Wie zijn jullie?</label>
+        <select id="groep-keuze">
+          <option value="">— Kies jullie groep —</option>
+        </select>
+
+        <label for="titel-invoer">Titel van jullie aflevering</label>
+        <input id="titel-invoer" type="text" maxlength="60" autocomplete="off"
+               spellcheck="true" placeholder="Bijvoorbeeld: Alles over Japan">
+
+        <p id="start-teruggevonden" class="goed" role="status" hidden></p>
+        <p id="start-fout" class="foutje" role="alert" hidden></p>
+      </div>
+
+      <div class="knoppenrij rechts">
+        <button id="knop-naar-script" class="knop groot hoofdknop" type="button">Verder: script schrijven →</button>
+      </div>
+    </section>
+
+    <!-- ============ SCHERM 2: SCRIPT SCHRIJVEN ============ -->
+    <section id="scherm-script" class="scherm" aria-labelledby="kop-script" hidden>
+      <h1 id="kop-script" tabindex="-1">Schrijf jullie script</h1>
+
+      <div class="script-raster">
+        <div class="kaart uitleg">
+          <h2>Zo schrijf je het</h2>
+          <p>Zet op <strong>elke regel</strong> eerst <strong>wie</strong> er praat,
+            dan een <strong>dubbele punt (:)</strong>, en dan <strong>wat</strong> diegene zegt.</p>
+          <p class="voorbeeld-kop">Voorbeeld:</p>
+          <pre class="voorbeeld">Sanne: Welkom bij onze podcast over Japan!
+Daan: Vandaag vertellen we over sushi en tempels.
+Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
+          <p>Elke spreker krijgt straks een eigen kleur op het scherm.</p>
+        </div>
+
+        <div class="schrijfvak">
+          <label for="script-invoer" class="schrijfvak-label">Jullie script</label>
+          <textarea id="script-invoer" spellcheck="true" lang="nl"
+                    aria-describedby="script-info"
+                    placeholder="Naam: wat diegene zegt…"></textarea>
+
+          <div id="script-info" class="script-info">
+            <span id="woorden-teller">0 woorden</span>
+            <span id="spreektijd">Geschatte spreektijd: –</span>
+            <span id="opgeslagen-status" class="opgeslagen" role="status"></span>
+          </div>
+          <div id="sprekers-lijst" class="sprekers-lijst" aria-live="polite"></div>
+          <p id="script-waarschuwing" class="foutje" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="knoppenrij">
+        <button id="knop-terug-start" class="knop" type="button">← Terug</button>
+        <button id="knop-script-wissen" class="knop klein" type="button">Script wissen</button>
+        <span class="vuller"></span>
+        <button id="knop-naar-opnemen" class="knop groot hoofdknop" type="button">Klaar, naar opnemen →</button>
+      </div>
+    </section>
+
+    <!-- ============ SCHERM 3: OPNEMEN (AUTOCUE) ============ -->
+    <section id="scherm-opnemen" class="scherm" aria-labelledby="kop-opnemen" hidden>
+      <h1 id="kop-opnemen" class="visueel-verborgen" tabindex="-1">Opnemen</h1>
+
+      <div class="bedieningsbalk">
+        <div class="opnameknoppen">
+          <button id="knop-opnemen" class="knop groot opnemen" type="button">● Opnemen</button>
+          <button id="knop-pauze" class="knop groot" type="button" disabled>⏸ Pauze</button>
+          <button id="knop-stop" class="knop groot stopknop" type="button" disabled>■ Stop</button>
+        </div>
+
+        <div class="timer-blok">
+          <div id="timer" class="timer">00:00</div>
+          <div id="timer-max" class="timer-max">van 10:00</div>
+        </div>
+
+        <div class="status-blok">
+          <div id="opname-status" class="opname-status" role="status">Klaar om op te nemen</div>
+          <div class="meter-rij">
+            <span class="meter-label">Microfoon</span>
+            <div class="meter" aria-hidden="true"><div id="meter-vulling" class="meter-vulling"></div></div>
+          </div>
+          <div id="meter-tekst" class="meter-tekst" role="status">Praat even: beweegt de balk?</div>
+        </div>
+      </div>
+
+      <div id="opname-waarschuwing" class="melding waarschuwing" role="alert" hidden></div>
+
+      <div id="mic-fout" class="melding fout" role="alert" hidden>
+        <p id="mic-fout-tekst"></p>
+        <button id="knop-mic-opnieuw" class="knop" type="button">Probeer het opnieuw</button>
+      </div>
+
+      <div class="autocue-instellingen">
+        <span class="instelling-label" id="label-letters">Letters:</span>
+        <button id="knop-kleiner" class="knop" type="button" aria-describedby="label-letters">A− kleiner</button>
+        <button id="knop-groter" class="knop" type="button" aria-describedby="label-letters">A+ groter</button>
+
+        <label class="vinkje">
+          <input id="autoscroll-aan" type="checkbox">
+          Automatisch scrollen
+        </label>
+        <label for="scroll-snelheid" class="instelling-label">Snelheid:</label>
+        <input id="scroll-snelheid" type="range" min="1" max="10" step="1" value="3" disabled>
+        <span id="scroll-uitleg" class="scroll-uitleg">(alleen tijdens het opnemen)</span>
+
+        <span class="vuller"></span>
+        <button id="knop-terug-script" class="knop" type="button">← Script aanpassen</button>
+      </div>
+
+      <div id="autocue" class="autocue" tabindex="0" role="region" aria-label="Jullie script om voor te lezen"></div>
+    </section>
+
+    <!-- ============ SCHERM 4: TERUGLUISTEREN ============ -->
+    <section id="scherm-luisteren" class="scherm" aria-labelledby="kop-luisteren" hidden>
+      <h1 id="kop-luisteren" tabindex="-1">Luister jullie podcast terug</h1>
+
+      <div id="luister-melding" class="melding info" role="status" hidden></div>
+
+      <div class="kaart luister-kaart">
+        <p class="luister-info"><strong id="luister-titel"></strong><br>
+          <span id="luister-groep"></span> · Duur: <span id="luister-duur"></span></p>
+        <audio id="speler" controls preload="metadata"></audio>
+        <p class="tip">Tip: luister even of alles goed te horen is. Tevreden? Lever het dan in!</p>
+      </div>
+
+      <div class="knoppenrij">
+        <button id="knop-opnieuw" class="knop groot" type="button">↺ Opnieuw opnemen</button>
+        <span class="vuller"></span>
+        <button id="knop-inleveren" class="knop groot hoofdknop" type="button">✓ Inleveren bij meester</button>
+      </div>
+
+      <p class="kleine-downloads">
+        Voor de zekerheid:
+        <a id="klein-download-audio" class="kleine-link" href="#" download>opname downloaden</a>
+        ·
+        <a id="klein-download-script" class="kleine-link" href="#" download>script downloaden</a>
+      </p>
+    </section>
+
+    <!-- ============ SCHERM 5: INLEVEREN ============ -->
+    <section id="scherm-inleveren" class="scherm" aria-labelledby="kop-inleveren" hidden>
+      <h1 id="kop-inleveren" tabindex="-1">Inleveren</h1>
+
+      <!-- 5a: bezig -->
+      <div id="inleveren-bezig" class="kaart midden">
+        <div class="draaier" aria-hidden="true"></div>
+        <p class="groot-tekst">Bezig met inleveren…</p>
+        <p>Klap de Chromebook niet dicht en sluit deze pagina niet. Dit kan een minuutje duren.</p>
+      </div>
+
+      <!-- 5b: gelukt -->
+      <div id="inleveren-gelukt" class="kaart midden gelukt" hidden>
+        <p class="vinkje-groot" aria-hidden="true">✓</p>
+        <p class="groot-tekst">Gelukt! Jullie podcast is ingeleverd.</p>
+        <p id="gelukt-details"></p>
+        <p>Goed gedaan! 🎉</p>
+      </div>
+
+      <!-- 5c: mislukt (of inleveren via internet staat uit) -->
+      <div id="inleveren-mislukt" class="kaart mislukt" hidden>
+        <p class="groot-tekst" id="mislukt-kop">Oeps, het inleveren is niet gelukt.</p>
+        <p id="mislukt-uitleg"><strong>Geen paniek: jullie werk is niet weg!</strong>
+          Download allebei de bestanden hieronder en vraag de meester wat je ermee moet doen.</p>
+        <div class="knoppenrij download-knoppen">
+          <a id="download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
+          <a id="download-script" class="knop groot hoofdknop" href="#" download>⬇ Download het script</a>
+        </div>
+        <p id="mislukt-gedownload" class="goed" role="status" hidden></p>
+        <div class="knoppenrij">
+          <button id="knop-opnieuw-inleveren" class="knop" type="button">↻ Probeer nog een keer in te leveren</button>
+          <button id="knop-terug-luisteren" class="knop" type="button">← Terug naar luisteren</button>
+        </div>
+        <p class="voor-meester">Voor de meester: <span id="mislukt-technisch"></span></p>
+      </div>
+
+      <div class="knoppenrij rechts">
+        <button id="knop-naar-begin" class="knop" type="button" hidden>Terug naar het begin</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Aftellen (3, 2, 1) vóór de opname -->
+  <div id="aftellen" class="aftellen" hidden>
+    <div id="aftellen-getal" class="aftellen-getal" role="status" aria-live="assertive"></div>
+    <p>Maak je klaar…</p>
+  </div>
+
+  <!-- Venster om iets te bevestigen (bijvoorbeeld "Opnieuw opnemen?") -->
+  <dialog id="bevestig-dialoog" aria-labelledby="bevestig-titel" aria-describedby="bevestig-tekst">
+    <h2 id="bevestig-titel"></h2>
+    <p id="bevestig-tekst"></p>
+    <div class="knoppenrij">
+      <button id="bevestig-nee" class="knop groot" type="button" autofocus>Nee, terug</button>
+      <button id="bevestig-ja" class="knop groot gevaar" type="button">Ja</button>
+    </div>
+  </dialog>
+
+  <!-- Eerst de instellingen, dan de app zelf. -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
