@@ -1,0 +1,280 @@
+# Handleiding Podcaststudio
+
+Deze handleiding is voor jou als leerkracht. Je hebt geen programmeerervaring nodig.
+Trek er de eerste keer ongeveer een uur voor uit, inclusief het testen op een Chromebook.
+
+**Inhoud**
+
+- [Zo werkt het](#zo-werkt-het)
+- [a. Apps Script-project maken](#a-apps-script-project-maken)
+- [b. Publiceren als web-app](#b-publiceren-als-web-app)
+- [c. Wat als "Anyone" niet kiesbaar is?](#c-wat-als-anyone-niet-kiesbaar-is)
+- [d. URL en code in config.js zetten, GitHub Pages aanzetten](#d-url-en-code-in-configjs-zetten-github-pages-aanzetten)
+- [e. De map delen met Ruben](#e-de-map-delen-met-ruben)
+- [f. Testchecklist op een school-Chromebook](#f-testchecklist-op-een-school-chromebook-vóór-de-les)
+- [g. Privacy: opnames verwijderen na het project](#g-privacy-opnames-verwijderen-na-het-project)
+- [Problemen oplossen](#problemen-oplossen)
+- [Achtergrond: hoe de website met Apps Script praat](#achtergrond-hoe-de-website-met-apps-script-praat)
+
+---
+
+## Zo werkt het
+
+```
+Chromebook (Chrome)                     Jouw Google-account
+┌───────────────────────────┐           ┌──────────────────────────────┐
+│ Podcaststudio-website     │  inleveren│ Apps Script-web-app (Code.gs)│
+│ (GitHub Pages)            │──────────▶│  • zet audio + script in     │
+│ 1 groep kiezen            │           │    Drive: "Podcasts groep 7-8"│
+│ 2 script schrijven        │◀──────────│    / <groep> / …             │
+│ 3 opnemen (autocue)       │  "gelukt" │  • mailt Gijs en Ruben       │
+│ 4 terugluisteren          │           └──────────────────────────────┘
+│ 5 inleveren               │
+└───────────────────────────┘
+   Mislukt het inleveren? Dan krijgen de kinderen meteen twee
+   downloadknoppen (opname + script). Er gaat dus geen werk verloren.
+```
+
+- **Leerlingen loggen nergens in.** De web-app draait onder jouw account.
+- **Opnemen gebeurt helemaal in de browser.** Pas bij "Inleveren" gaat er iets over internet.
+- **Het script wordt automatisch bewaard** op de Chromebook (per groep), ook als de klep dichtgaat.
+
+**Wat heb je nodig?**
+
+- Je Google-schoolaccount (voor Apps Script, Drive en Gmail).
+- Toegang tot deze GitHub-repository (om `config.js` aan te passen en GitHub Pages aan te zetten).
+- Eén Chromebook van school, met een **leerlingaccount** ingelogd, om te testen.
+
+> ⚠️ **Deze GitHub-repository is openbaar.** Alles wat erin staat, kan iedereen lezen.
+> Zet echte mailadressen dus **alleen** in de Apps Script-editor (stap a), **nooit** in
+> `apps-script/Code.gs` op GitHub. Zet nooit namen van kinderen in `config.js`.
+
+---
+
+## a. Apps Script-project maken
+
+1. Ga naar **https://script.google.com** en log in met je **schoolaccount**.
+2. Klik linksboven op **Nieuw project** (*New project*).
+3. Klik bovenaan op **Naamloos project** en noem het `Podcaststudio`.
+4. Je ziet een bestand `Code.gs` met een paar regels code. **Selecteer alles** (Ctrl+A) en **verwijder** het.
+5. Open in deze repository het bestand `apps-script/Code.gs`, kopieer de hele inhoud en plak die in de editor.
+6. Vul bovenaan de constanten in (tussen `▼▼▼ VUL HIER JE EIGEN GEGEVENS IN ▼▼▼` en `▲▲▲`):
+
+   | Constante | Wat vul je in? |
+   |---|---|
+   | `ONTVANGERS` | De mailadressen van Gijs en Ruben, bijvoorbeeld `'gijs@jouwschool.nl'`. Laat de aanhalingstekens en de komma staan. |
+   | `MAP_NAAM` | Mag blijven: `'Podcasts groep 7-8'`. |
+   | `GELDIGE_GROEPEN` | De groepsnamen. **Precies hetzelfde** als `GROEPEN` in `config.js` (hoofdletters en spaties tellen mee). |
+   | `GEDEELDE_CODE` | Verzin een eigen code, bijvoorbeeld `'podcast-zonnebloem-47'`. Dezelfde code komt straks in `config.js`. |
+
+   > **Eerlijk over `GEDEELDE_CODE`:** dit is géén echte beveiliging. De code staat ook in
+   > `config.js`, en iedereen kan die lezen via *Paginabron bekijken*. Het houdt alleen
+   > robots en toevallige bezoekers tegen die de URL vinden. Wie echt wil, kan bestanden
+   > naar je Drive sturen. Daarom controleert de backend ook de groepsnaam, het bestandstype
+   > en de grootte (maximaal 25 MB).
+
+7. Klik op het **diskette-icoon** (Opslaan) of druk op Ctrl+S.
+8. **Eerste test en toestemming geven:**
+   - Kies bovenaan in het keuzemenu naast "Fouten opsporen" de functie **`testInstellingen`**.
+   - Klik op **▶ Uitvoeren** (*Run*).
+   - Google vraagt om toestemming: klik op **Rechten controleren** (*Review permissions*), kies je schoolaccount.
+   - Zie je "Google heeft deze app niet geverifieerd"? Dat is normaal voor je eigen script.
+     Klik op **Geavanceerd** (*Advanced*) → **Ga naar Podcaststudio (onveilig)**. (Bij sommige
+     schoolaccounts verschijnt dit scherm niet; dan sla je het over.)
+   - Klik op **Toestaan** (*Allow*). Het script vraagt toegang tot **Google Drive** (bestanden
+     opslaan) en **Gmail versturen** (de mail aan jullie).
+   - Onderaan verschijnt het **Uitvoeringslogboek**. Je ziet regels met ✓ of ✗.
+     Bij ✗ staat wat je moet aanpassen.
+   - Controleer: in je Google Drive staat nu de map **Podcasts groep 7-8**, en Gijs en Ruben
+     hebben een **Testmail Podcaststudio** gekregen (kijk ook in de spammap).
+
+---
+
+## b. Publiceren als web-app
+
+1. Klik rechtsboven op **Implementeren** (*Deploy*) → **Nieuwe implementatie** (*New deployment*).
+2. Klik op het **tandwieltje** naast "Type selecteren" en kies **Web-app** (*Web app*).
+3. Vul in:
+   - **Beschrijving:** `Podcaststudio v1`
+   - **Uitvoeren als** (*Execute as*): **Ik** (*Me*, met jouw mailadres)
+   - **Wie heeft toegang** (*Who has access*): **Iedereen** (*Anyone*)
+     — dus niet "Iedereen met een Google-account" en niet "Iedereen binnen [school]".
+4. Klik op **Implementeren** (*Deploy*). Vraagt Google nog een keer om toestemming? Doe dan hetzelfde als bij stap a.8.
+5. Je ziet de **Web-app-URL**. Die eindigt op **`/exec`**. Klik op **Kopiëren**.
+   (Bij schoolaccounts ziet de URL er soms uit als `https://script.google.com/a/macros/jouwschool.nl/s/…/exec`. Dat is goed.)
+6. **Test de URL:** plak hem in een nieuw tabblad. Je moet de tekst
+   **`Podcaststudio-backend werkt`** zien.
+   Zie je een inlogscherm of een foutmelding? Dan staat "Wie heeft toegang" niet op "Iedereen". Zie stap c.
+
+> 💡 **Later Code.gs aanpassen?** Dan moet je een **nieuwe versie** maken, anders draait de oude code door:
+> **Implementeren → Implementaties beheren** (*Manage deployments*) → **potloodje** → bij
+> **Versie** kies je **Nieuwe versie** → **Implementeren**. De URL blijft dan hetzelfde.
+> Kies je per ongeluk "Nieuwe implementatie", dan krijg je een **nieuwe URL** die je opnieuw in `config.js` moet zetten.
+
+---
+
+## c. Wat als "Anyone" niet kiesbaar is?
+
+Op sommige scholen heeft de beheerder het delen buiten de school uitgezet. Dan staat
+**Iedereen** (*Anyone*) er niet bij. Dit zijn je opties, eerlijk op een rij:
+
+| Optie | Werkt het? | Nadelen |
+|---|---|---|
+| **1. Vraag de ICT-beheerder** om "Iedereen" toe te staan voor jouw account (of voor de organisatie-eenheid van leerkrachten). Dit zit in de Google Admin-console, meestal bij de deelinstellingen van Drive. | ✅ Ja, daarna werkt alles zoals bedoeld. | Je bent afhankelijk van de beheerder. Leg uit dat leerlingen niet hoeven in te loggen en dat de bestanden privé in jouw Drive blijven. |
+| **2. "Iedereen binnen [school]"** kiezen. | ❌ **Nee, niet met deze app.** De website stuurt de opname zonder inloggegevens. Google antwoordt dan met een inlogpagina in plaats van "gelukt". Leerlingen laten inloggen bij een app van derden wordt bij accounts onder 18 juist vaak geblokkeerd. | — |
+| **3. Een persoonlijk Gmail-account** gebruiken voor Apps Script. | ⚠️ Technisch wel. | **Niet doen zonder toestemming.** Stemmen en voornamen van kinderen komen dan in een privéaccount, buiten de afspraken die de school met Google heeft. Vraag eerst je privacyfunctionaris of directeur. |
+| **4. De downloadroute** gebruiken. | ✅ **Werkt altijd.** | Kinderen moeten twee bestanden zelf inleveren, bijvoorbeeld via een opdracht in Google Classroom of een gedeelde Drive-map. |
+
+**Zo zet je de downloadroute aan:** laat in `config.js` de regel `APPS_SCRIPT_URL: "",` leeg.
+De knop "Inleveren bij meester" laat de kinderen dan meteen de opname en het script downloaden,
+met de uitleg "lever ze in zoals de meester het heeft uitgelegd". Zorg dus dat je die uitleg klaar hebt
+(bijvoorbeeld: "upload beide bestanden uit de map Downloads bij de opdracht in Classroom").
+
+---
+
+## d. URL en code in config.js zetten, GitHub Pages aanzetten
+
+### config.js aanpassen (op github.com)
+
+1. Open de repository op github.com en klik op **`config.js`**.
+2. Klik rechtsboven op het **potloodje** (*Edit this file*).
+3. Pas aan:
+   - `APPS_SCRIPT_URL: "https://script.google.com/macros/s/…/exec",` ← jouw URL uit stap b.5, tussen de aanhalingstekens.
+   - `GEDEELDE_CODE: "…",` ← precies dezelfde code als in Code.gs.
+   - `GROEPEN: [ … ]` ← dezelfde groepsnamen als `GELDIGE_GROEPEN` in Code.gs.
+   - `MAX_MINUTEN` (standaard 10) en `WOORDEN_PER_MINUUT` (standaard 120) mag je laten staan.
+4. Let op de **aanhalingstekens en komma's**: elke regel eindigt op een komma, behalve de laatste
+   in een lijst. Een vergeten aanhalingsteken = de app start niet. (De app laat dan een melding zien.)
+5. Klik op **Commit changes…** → nog een keer **Commit changes**.
+
+### GitHub Pages aanzetten
+
+1. Klik in de repository op **Settings** → links op **Pages**.
+2. Bij **Source** kies je **Deploy from a branch**.
+3. Bij **Branch** kies je **`main`** en de map **`/ (root)`**. Klik op **Save**.
+4. Wacht 1 à 2 minuten en ververs de pagina. Bovenaan verschijnt de link, iets als
+   **`https://fiete-onderw.github.io/podcastmaker/`**. Dat is de link voor de kinderen.
+5. Na elke wijziging in `config.js` duurt het ongeveer een minuut voordat de site bijgewerkt is.
+   Laad de pagina op de Chromebook dan opnieuw met **Ctrl+Shift+R**.
+
+> Tip: maak van de link een korte snelkoppeling in Google Classroom, zodat kinderen niet hoeven te typen.
+
+---
+
+## e. De map delen met Ruben
+
+De bestanden staan in **jouw** Drive en zijn privé. Ruben kan ze pas openen als je de hoofdmap deelt.
+Nieuwe bestanden in een gedeelde map worden vanzelf ook gedeeld.
+
+1. Open **Google Drive**.
+2. Klik met de rechtermuisknop op de map **Podcasts groep 7-8** → **Delen** → **Delen**.
+3. Typ het mailadres van Ruben.
+4. Kies de rol:
+   - **Lezer** als Ruben alleen hoeft te luisteren;
+   - **Bewerker** als Ruben ook bestanden moet kunnen verwijderen of verplaatsen.
+5. Klik op **Verzenden**.
+6. Controleer bij **Algemene toegang** dat er **Beperkt** staat (alleen mensen die zijn toegevoegd). **Niet** "Iedereen met de link".
+
+---
+
+## f. Testchecklist op een school-Chromebook (vóór de les!)
+
+Test op een **Chromebook van school**, op het **schoolnetwerk**, en ingelogd met een
+**leerlingaccount** (of een testleerling). Leerlingaccounts hebben vaak andere regels dan
+leerkrachtaccounts; een test met jouw eigen account zegt dus niet alles.
+
+- [ ] **De pagina laadt** op het schoolnetwerk (de link uit stap d). Geen melding van het schoolfilter.
+- [ ] **Kies een groep en een titel**, schrijf een kort script met twee sprekers. Zie je de woorden-teller, de geschatte spreektijd en de gekleurde sprekers?
+- [ ] **Herlaad de pagina** (F5). Staat het script er nog? (Groep kiezen → "teruggevonden".)
+- [ ] Klik op **Klaar, naar opnemen**. **Verschijnt de vraag om de microfoon te gebruiken?** Klik op Toestaan.
+- [ ] **De geluidsmeter beweegt** als je praat, en er staat "✓ De microfoon werkt!".
+- [ ] **Neem 30 seconden op met een pauze:** ● Opnemen → praat 10 tellen → ⏸ Pauze → wacht 10 tellen (de timer moet stilstaan) → ▶ Verder → praat 10 tellen → ■ Stop.
+- [ ] **Terugluisteren:** hoor je alles, ook het stuk na de pauze? Duurt het ongeveer 20 seconden (de pauze zit er niet in)?
+- [ ] **Inleveren:** klik op "Inleveren bij meester". Zie je **"Gelukt!"**?
+- [ ] **De mail komt aan** bij Gijs **en** bij Ruben (kijk ook in de spammap). Staat het script in de mail?
+- [ ] **Het bestand speelt af:** open de link "Luisteren" uit de mail, op de computer **én op een telefoon**.
+      Speelt Drive het niet af in het voorbeeld? Download het bestand en open het in Chrome.
+- [ ] **Ruben kan de map openen** (met het eigen account van Ruben).
+- [ ] **De downloadroute werkt:**
+  1. Neem een korte opname op.
+  2. Zet de **wifi uit** (rechtsonder op de Chromebook) en klik op "Inleveren bij meester".
+  3. Je moet "Oeps, het inleveren is niet gelukt" zien met **twee downloadknoppen**.
+  4. Klik op beide. Open de map **Bestanden → Downloads**: speelt de opname af en staat het script in het .txt-bestand?
+  5. Zet de wifi weer aan en klik op "Probeer nog een keer in te leveren". Nu moet het lukken.
+- [ ] *(Aanrader)* **Eén lange opname van 10 minuten**: komt de waarschuwing na 9 minuten, stopt de
+      opname vanzelf na 10 minuten, en lukt het inleveren van zo'n groot bestand (±5 MB)?
+
+Lukt iets niet? Kijk bij [Problemen oplossen](#problemen-oplossen).
+
+---
+
+## g. Privacy: opnames verwijderen na het project
+
+Opnames van stemmen en scripts met voornamen zijn **persoonsgegevens** (AVG).
+Bewaar ze niet langer dan nodig en deel ze niet buiten de school zonder toestemming van ouders.
+
+**Waar staan gegevens?**
+
+| Waar | Wat | Hoe verwijderen |
+|---|---|---|
+| Jouw Google Drive | Audio + script (.txt) per groep | Verwijder de map **Podcasts groep 7-8** en leeg daarna de **Prullenbak** van Drive (anders blijven ze daar nog 30 dagen). |
+| Mailboxen van Gijs en Ruben | Het volledige script + links | Verwijder de mails "Podcast ingeleverd: …". |
+| De Chromebooks | Het script per groep (browsergeheugen) en eventuele downloads | Per groep: op het scriptscherm **Script wissen**. Of in Chrome: Instellingen → Privacy → Browsegegevens wissen. Verwijder bestanden uit **Downloads**. |
+| Apps Script | Logboek met bestandsnamen (groep + titel) | Wordt door Google na een tijd vanzelf opgeschoond. |
+
+**Zet daarna de web-app uit**, zodat de URL niet meer werkt:
+script.google.com → project Podcaststudio → **Implementeren → Implementaties beheren** →
+selecteer de implementatie → **Archiveren** (*Archive*).
+
+> Twijfel je of dit binnen de privacyafspraken van jullie school valt? Vraag het je
+> privacyfunctionaris (FG). Meestal zijn afspraken over Google Workspace voor Onderwijs
+> al geregeld, maar dat verschilt per school.
+
+---
+
+## Problemen oplossen
+
+| Wat zie je? | Waarschijnlijke oorzaak | Wat doe je? |
+|---|---|---|
+| De pagina laadt niet op school, wel thuis. | Het schoolfilter blokkeert `github.io`. | Vraag de ICT-beheerder om `fiete-onderw.github.io` toe te staan. |
+| "De Chromebook mag de microfoon niet gebruiken" en er verschijnt **nooit** een vraag. | De beheerder heeft de microfoon voor websites geblokkeerd. | Vraag de beheerder om de site toe te voegen aan het Chrome-beleid **AudioCaptureAllowedUrls**. |
+| "De Chromebook mag de microfoon niet gebruiken" na per ongeluk "Blokkeren". | Een kind heeft op Blokkeren geklikt. | Klik links in de adresbalk op het **slotje / instellingen-icoon** → Microfoon → **Toestaan** → pagina herladen. |
+| "We kunnen geen microfoon vinden". | Koptelefoon half ingeplugd, of geen microfoon. | Koptelefoon eruit of er goed in, dan "Probeer het opnieuw". |
+| Geluidsmeter beweegt niet. | Verkeerde microfoon gekozen, of microfoon gedempt. | ChromeOS: rechtsonder op de klok → pijltje bij volume → kies de interne microfoon. |
+| Inleveren: "Voor de meester: Geen verbinding met Apps Script…". | Geen internet, schoolfilter blokkeert `script.google.com` of `script.googleusercontent.com`, verkeerde URL, of toegang niet op "Iedereen". | Open de /exec-URL op de Chromebook: zie je "Podcaststudio-backend werkt"? Zo niet: zie stap b en c. |
+| Inleveren: "Apps Script meldt: De code klopt niet". | `GEDEELDE_CODE` verschilt tussen `config.js` en Code.gs. | Maak ze precies gelijk. Na een wijziging in Code.gs: **nieuwe versie** implementeren (stap b, tip). |
+| Inleveren: "Apps Script meldt: Onbekende groep". | `GROEPEN` en `GELDIGE_GROEPEN` verschillen. | Maak ze precies gelijk (en nieuwe versie implementeren). |
+| "Gelukt", maar geen mail. | Mailadressen niet ingevuld, of het dagelijkse mailquotum is op. | Voer `testInstellingen` uit in Apps Script en lees het logboek. Kijk bij **Uitvoeringen** (*Executions*) voor fouten. |
+| De app zegt "nog niet goed ingesteld". | Tikfout in `config.js` (aanhalingsteken of komma). | Vergelijk met de originele `config.js` in de geschiedenis van GitHub. |
+
+---
+
+## Achtergrond: hoe de website met Apps Script praat
+
+Dit hoef je niet te begrijpen om de app te gebruiken, maar het helpt bij problemen.
+
+- De website staat op `github.io`, Apps Script op `script.google.com`. Dat zijn twee verschillende
+  domeinen. Browsers zijn daar streng in (**CORS**).
+- De website stuurt de opname met `fetch` als **POST** met `Content-Type: text/plain;charset=utf-8`
+  en JSON als tekst erin. Zo'n verzoek telt als een **"eenvoudig verzoek"**: de browser stuurt het
+  meteen, zonder eerst een controleverzoek (een **preflight**, methode OPTIONS). Met
+  `application/json` zou de browser wél eerst een preflight sturen, en daar kan Apps Script niet op
+  antwoorden. Dan mislukt alles. Daarom dus `text/plain`.
+- Om dezelfde reden gebruikt de app geen voortgangsbalk tijdens het uploaden: een
+  voortgangsluisteraar zorgt in de browser óók voor een preflight. De kinderen zien een draaiend rondje.
+- Apps Script leest de tekst in `doPost(e)` via `e.postData.contents` en antwoordt met
+  `ContentService` (JSON). Google stuurt dat antwoord via een doorverwijzing (302) naar
+  `script.googleusercontent.com`; dat staat ook in de documentatie van Google
+  ("Content Service → Redirects"). De browser volgt die doorverwijzing vanzelf en leest daar `{ "ok": true }`.
+- De website stuurt **geen cookies of inloggegevens** mee (`credentials: "omit"`). Daardoor maakt
+  het niet uit met welk Google-account de leerling in Chrome is ingelogd.
+- De pagina heeft een **Content-Security-Policy**: ze mag alleen verbinding maken met
+  `script.google.com` en `*.googleusercontent.com`, en laadt niets van andere websites (geen fonts,
+  geen trackers, geen libraries).
+
+**Wat is wel en niet getest?** Dit patroon wordt veel gebruikt, en in de automatische test
+(`tests/e2e.test.js`) is het nagebootst met een nep-Apps Script-server die zich gedraagt zoals
+Google: 302-doorverwijzing met CORS-header. Die test bevestigt dat de browser **geen preflight**
+stuurt, de doorverwijzing volgt en het antwoord kan lezen. Of de échte Google-servers vandaag
+precies zo reageren, kon niet in de cloud worden getest. **Dat controleer je met de testchecklist
+(stap f) op school.** Werkt het daar niet, dan is de downloadroute altijd beschikbaar.

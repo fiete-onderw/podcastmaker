@@ -1,0 +1,66 @@
+# Podcaststudio
+
+Een webapp voor groep 7/8. Groepjes leerlingen schrijven op één Chromebook een podcastscript,
+nemen het op terwijl het script als **autocue** in beeld staat, en leveren met één klik in bij
+hun leerkrachten.
+
+- **Geen inloggen voor leerlingen**, geen externe libraries, fonts of trackers.
+- **Werk gaat niet verloren:** het script wordt automatisch bewaard; mislukt het inleveren,
+  dan verschijnen meteen downloadknoppen voor de opname en het script.
+
+👉 **Instellen? Lees [HANDLEIDING.md](HANDLEIDING.md)** (stap voor stap, voor beginners).
+
+## Bestanden
+
+| Bestand | Wat |
+|---|---|
+| `index.html` | De pagina met de vijf stappen: start, script, opnemen, terugluisteren, inleveren. |
+| `style.css` | De opmaak (gemaakt voor 1366 × 768). |
+| `app.js` | Alle logica, met Nederlandse uitleg in de code. |
+| `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
+| `apps-script/Code.gs` | De backend voor Google Apps Script: zet bestanden in Drive en stuurt een mail. |
+| `tests/` | Automatische tests (optioneel, voor wie wil controleren of alles nog werkt). |
+
+## Zo werkt het (kort)
+
+1. De website draait op **GitHub Pages**.
+2. Bij "Inleveren" stuurt de website de opname (base64 in JSON) met `fetch` als `POST` met
+   `Content-Type: text/plain;charset=utf-8` naar een **Apps Script-web-app**
+   ("Execute as: Me", "Who has access: Anyone"). `text/plain` voorkomt een CORS-preflight.
+3. Apps Script zet het audiobestand en het script in Drive (`Podcasts groep 7-8/<groep>/`),
+   mailt de leerkrachten en antwoordt `{ "ok": true }`.
+
+## Testen (optioneel)
+
+Je hebt Node.js nodig. Voor de browsertest ook Playwright, ffmpeg en openssl.
+
+Test van de backend (doet alsof het Google Drive en Gmail is):
+
+```bash
+node tests/code-gs.test.js
+```
+
+Browsertest in Chromium met een nep-microfoon en een nagebootste Apps Script-server
+(maakt screenshots in `tests/screenshots/`):
+
+```bash
+npm install playwright && npx playwright install chromium
+```
+
+```bash
+node tests/e2e.test.js
+```
+
+Lokaal bekijken zonder GitHub (de microfoon werkt op `localhost`):
+
+```bash
+python3 -m http.server 8000
+```
+
+Open daarna `http://localhost:8000` in Chrome.
+
+## Privacy
+
+Opnames en scripts zijn persoonsgegevens. Ze staan alleen in de Drive van de leerkracht en in
+de mail. Verwijder ze na het project: zie [HANDLEIDING.md, stap g](HANDLEIDING.md#g-privacy-opnames-verwijderen-na-het-project).
+Deze repository is openbaar: zet hier nooit echte mailadressen of namen van kinderen in.
