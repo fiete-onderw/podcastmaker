@@ -11,6 +11,7 @@ Trek er de eerste keer ongeveer een uur voor uit, inclusief het testen op een Ch
 - [c. Wat als "Anyone" niet kiesbaar is?](#c-wat-als-anyone-niet-kiesbaar-is)
 - [d. URL en code in config.js zetten, GitHub Pages aanzetten](#d-url-en-code-in-configjs-zetten-github-pages-aanzetten)
 - [Controlepagina: alles in één keer nakijken](#controlepagina-alles-in-één-keer-nakijken)
+- [Tegel, snelkoppeling of link delen](#tegel-snelkoppeling-of-link-delen)
 - [e. De map delen met Ruben](#e-de-map-delen-met-ruben)
 - [f. Testchecklist op een school-Chromebook](#f-testchecklist-op-een-school-chromebook-vóór-de-les)
 - [g. Privacy: opnames verwijderen na het project](#g-privacy-opnames-verwijderen-na-het-project)
@@ -205,6 +206,23 @@ Er wordt **niets opgeslagen en geen mail verstuurd**. Met **Test de microfoon** 
 > maar een echte opname met inleveren en de mail kun je alleen zelf testen.
 
 Kinderen zien deze pagina niet, tenzij ze zelf `#controle` achter de link typen. Ze kunnen er niets kapotmaken.
+
+---
+
+## Tegel, snelkoppeling of link delen
+
+De site heeft een eigen icoon: een microfoon met gele en blauwe geluidsgolven.
+Alle afbeeldingen staan in de map `afbeeldingen/`.
+
+| Waar | Wat gebruik je? |
+|---|---|
+| **Tegel in een schoolportaal of startpagina** | Link: `https://fiete-onderw.github.io/podcastmaker/`. Vraagt het portaal om een afbeelding, upload dan **`tegel.png`** (met de naam erop) of **`icoon-512.png`** (alleen het icoon). Je downloadt ze hier: [tegel.png](https://fiete-onderw.github.io/podcastmaker/afbeeldingen/tegel.png) · [icoon-512.png](https://fiete-onderw.github.io/podcastmaker/afbeeldingen/icoon-512.png). Haalt het portaal zelf een icoon op, dan vindt het het icoon van de site vanzelf. |
+| **Snelkoppeling op de Chromebook-plank** | Open de site in Chrome → menu **⋮** → **Opslaan en delen** (soms *Casten, opslaan en delen*) → **Snelkoppeling maken…** → **Maken**. Laat "Openen als venster" **uit**: dan blijft de adresbalk zichtbaar, en die heb je nodig als de microfoon geblokkeerd is. Klik daarna met rechts op het icoon → **Vastzetten op plank**. De menunamen kunnen per Chrome-versie iets verschillen. |
+| **Link delen in Classroom, Teams of WhatsApp** | Plak gewoon de link. Apps die linkvoorbeelden tonen, laten dan `deelafbeelding.jpg` zien (1200 × 630, 66 kB). Of en hoe het voorbeeld verschijnt, bepaalt de app zelf. Na een wijziging kan een oud voorbeeld nog een tijd blijven staan. |
+| **Op alle leerling-Chromebooks tegelijk** | Vraag de ICT-beheerder om de link als bladwijzer of app-snelkoppeling uit te rollen via de Google Admin-console. |
+
+Wil je het icoon veranderen? Pas `afbeeldingen/icoon.svg` aan en maak de PNG's opnieuw met
+`node afbeeldingen/maak-afbeeldingen.js` (zie de uitleg bovenin dat bestand).
 
 ---
 

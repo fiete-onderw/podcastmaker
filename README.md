@@ -26,6 +26,8 @@ hun leerkrachten.
 | `app.js` | Alle logica, met Nederlandse uitleg in de code. |
 | `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
 | `apps-script/Code.gs` | De backend voor Google Apps Script: zet bestanden in Drive en stuurt een mail. |
+| `afbeeldingen/` | Icoon (`icoon.svg` + PNG's), `tegel.png` om te uploaden als tegel, en `deelafbeelding.jpg` voor linkvoorbeelden. `maak-afbeeldingen.js` maakt de PNG's opnieuw. |
+| `manifest.webmanifest` | Naam en iconen voor een snelkoppeling op de Chromebook. |
 | `tests/` | Automatische tests (optioneel). `nep-google.js` laat de echte Code.gs draaien met een nagebootste Drive en Gmail. |
 
 ## Zo werkt het (kort)
