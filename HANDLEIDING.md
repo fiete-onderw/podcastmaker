@@ -12,6 +12,7 @@ Trek er de eerste keer ongeveer een uur voor uit, inclusief het testen op een Ch
 - [d. URL en code in config.js zetten, GitHub Pages aanzetten](#d-url-en-code-in-configjs-zetten-github-pages-aanzetten)
 - [Controlepagina: alles in één keer nakijken](#controlepagina-alles-in-één-keer-nakijken)
 - [Tegel, snelkoppeling of link delen](#tegel-snelkoppeling-of-link-delen)
+- [Versturen met Gmail](#versturen-met-gmail)
 - [e. De map delen met Ruben](#e-de-map-delen-met-ruben)
 - [f. Testchecklist op een school-Chromebook](#f-testchecklist-op-een-school-chromebook-vóór-de-les)
 - [g. Privacy: opnames verwijderen na het project](#g-privacy-opnames-verwijderen-na-het-project)
@@ -48,8 +49,9 @@ Chromebook (Chrome)                     Jouw Google-account
 - Eén Chromebook van school, met een **leerlingaccount** ingelogd, om te testen.
 
 > ⚠️ **Deze GitHub-repository is openbaar.** Alles wat erin staat, kan iedereen lezen.
-> Zet echte mailadressen dus **alleen** in de Apps Script-editor (stap a), **nooit** in
-> `apps-script/Code.gs` op GitHub. Zet nooit namen van kinderen in `config.js`.
+> Zet de mailadressen voor Apps Script dus **alleen** in de Apps Script-editor (stap a), niet in
+> `apps-script/Code.gs` op GitHub. De adressen in `GMAIL_ONTVANGERS` in `config.js` zijn wél openbaar:
+> die zijn nodig voor de Gmail-knop. Zet nooit namen van kinderen in `config.js`.
 
 ---
 
@@ -127,9 +129,11 @@ Op sommige scholen heeft de beheerder het delen buiten de school uitgezet. Dan s
 | **1. Vraag de ICT-beheerder** om "Iedereen" toe te staan voor jouw account (of voor de organisatie-eenheid van leerkrachten). Dit zit in de Google Admin-console, meestal bij de deelinstellingen van Drive. | ✅ Ja, daarna werkt alles zoals bedoeld. | Je bent afhankelijk van de beheerder. Leg uit dat leerlingen niet hoeven in te loggen en dat de bestanden privé in jouw Drive blijven. |
 | **2. "Iedereen binnen [school]"** kiezen. | ❌ **Nee, niet met deze app.** De website stuurt de opname zonder inloggegevens. Google antwoordt dan met een inlogpagina in plaats van "gelukt". Leerlingen laten inloggen bij een app van derden wordt bij accounts onder 18 juist vaak geblokkeerd. | — |
 | **3. Een persoonlijk Gmail-account** gebruiken voor Apps Script. | ⚠️ Technisch wel. | **Niet doen zonder toestemming.** Stemmen en voornamen van kinderen komen dan in een privéaccount, buiten de afspraken die de school met Google heeft. Vraag eerst je privacyfunctionaris of directeur. |
-| **4. De downloadroute** gebruiken. | ✅ **Werkt altijd.** | Kinderen moeten twee bestanden zelf inleveren, bijvoorbeeld via een opdracht in Google Classroom of een gedeelde Drive-map. |
+| **4. Versturen met Gmail** (zie [Versturen met Gmail](#versturen-met-gmail)). | ✅ Als leerlingen mogen mailen naar de adressen in `GMAIL_ONTVANGERS`. | Kinderen moeten de opname zelf als bijlage toevoegen (de app legt dat stap voor stap uit). |
+| **5. De downloadroute** gebruiken. | ✅ **Werkt altijd.** | Kinderen moeten twee bestanden zelf inleveren, bijvoorbeeld via een opdracht in Google Classroom of een gedeelde Drive-map. |
 
-**Zo zet je de downloadroute aan:** laat in `config.js` de regel `APPS_SCRIPT_URL: "",` leeg.
+**Zo zet je de downloadroute aan:** laat in `config.js` zowel `APPS_SCRIPT_URL: "",` als
+`GMAIL_ONTVANGERS: [],` leeg.
 De knop "Inleveren bij meester" laat de kinderen dan meteen de opname en het script downloaden,
 met de uitleg "lever ze in zoals de meester het heeft uitgelegd". Zorg dus dat je die uitleg klaar hebt
 (bijvoorbeeld: "upload beide bestanden uit de map Downloads bij de opdracht in Classroom").
@@ -226,6 +230,52 @@ Wil je het icoon veranderen? Pas `afbeeldingen/icoon.svg` aan en maak de PNG's o
 
 ---
 
+## Versturen met Gmail
+
+Met deze route sturen de kinderen hun podcast zelf op met Gmail, vanuit hun eigen schoolaccount.
+De adressen staan in `config.js`:
+
+```js
+GMAIL_ONTVANGERS: ["r.zegers1@student.han.nl", "GSC.fieten@student.han.nl"],
+```
+
+**Wanneer zien de kinderen deze route?**
+
+| `APPS_SCRIPT_URL` | `GMAIL_ONTVANGERS` | Wat gebeurt er bij "Inleveren bij meester"? |
+|---|---|---|
+| leeg | ingevuld | **Gmail is de manier van inleveren** (zo staat het nu). |
+| ingevuld | ingevuld | Inleveren via Apps Script. Mislukt dat, dan verschijnt de knop **"Verstuur het met Gmail"**. |
+| ingevuld | leeg `[]` | Alleen Apps Script; mislukt het, dan downloadknoppen. |
+| leeg | leeg `[]` | Alleen downloaden. |
+
+**Zo gaat het voor de kinderen**, in drie stappen op het scherm:
+
+1. **Download de opname** (en het script). Pas daarna werkt de knop "Open Gmail".
+2. **Open Gmail.** Er opent een nieuw tabblad met een klaargezette mail:
+   - **aan:** de adressen hierboven;
+   - **onderwerp:** "Podcast ingeleverd: <groep> – <titel>";
+   - **tekst:** groep, titel, duur en het script. Is het script heel lang, dan staat er alleen dat het in de bijlage zit.
+3. **Bijlage toevoegen en verzenden:** paperclip 📎 → Downloads → de opname en het script kiezen → Openen → Verzenden.
+   Daarna klikken ze op **"We hebben de mail verstuurd"**.
+
+**Eerlijk over de beperkingen:**
+
+- **De opname kan niet automatisch mee.** Een link naar Gmail kan wel de adressen, het onderwerp en
+  de tekst invullen, maar geen bijlage toevoegen. Dat staat geen enkele browser toe. De kinderen
+  doen dat dus zelf met de paperclip. Oefen het één keer klassikaal.
+- **De app kan niet zien of de mail echt is verstuurd.** "We hebben de mail verstuurd" is wat de kinderen zeggen.
+  Kijk in je inbox of de mail mét bijlage binnenkomt.
+- **Mogen leerlingen mailen naar buiten de school?** Op veel basisscholen kunnen leerlingaccounts
+  alleen binnen de school mailen, of hebben ze helemaal geen Gmail. Dan komt een mail naar
+  `@student.han.nl` niet aan: je ziet dan een foutmelding in Gmail, of later een "niet bezorgd"-mail.
+  **Test dit met een leerlingaccount** (zie de checklist in stap f) en vraag het anders aan de ICT-beheerder.
+- **Privacy:** de opnames komen zo in mailboxen buiten de school (HAN). Er blijft ook een kopie in de map
+  **Verzonden** van elk leerlingaccount. Vraag de school of dit mag, en ruim het na het project op (stap g).
+- **De adressen zijn openbaar.** Iedereen kan `config.js` lezen, dus ook robots die adressen verzamelen
+  voor spam. Wil je dat niet, gebruik dan Apps Script en zet `GMAIL_ONTVANGERS: []`.
+
+---
+
 ## e. De map delen met Ruben
 
 De bestanden staan in **jouw** Drive en zijn privé. Ruben kan ze pas openen als je de hoofdmap deelt.
@@ -262,6 +312,12 @@ leerkrachtaccounts; een test met jouw eigen account zegt dus niet alles.
 - [ ] **Het bestand speelt af:** open de link "Luisteren" uit de mail, op de computer **én op een telefoon**.
       Speelt Drive het niet af in het voorbeeld? Download het bestand en open het in Chrome.
 - [ ] **Ruben kan de map openen** (met het eigen account van Ruben).
+- [ ] **Versturen met Gmail werkt** (als `GMAIL_ONTVANGERS` is ingevuld), **met een leerlingaccount**:
+  1. Neem een korte opname op en klik op "Inleveren bij meester" (of, als Apps Script aan staat: zet de wifi
+     uit bij het inleveren en klik op "Verstuur het met Gmail").
+  2. Download de opname, klik op "Open Gmail". Staan de adressen, het onderwerp en de tekst goed?
+  3. Voeg de opname toe met de paperclip en verstuur.
+  4. Komt de mail **met bijlage** aan op beide adressen? Speelt de opname af? Geen "niet bezorgd"-mail?
 - [ ] **De downloadroute werkt:**
   1. Neem een korte opname op.
   2. Zet de **wifi uit** (rechtsonder op de Chromebook) en klik op "Inleveren bij meester".
@@ -290,7 +346,8 @@ Bewaar ze niet langer dan nodig en deel ze niet buiten de school zonder toestemm
 | Waar | Wat | Hoe verwijderen |
 |---|---|---|
 | Jouw Google Drive | Audio + script (.txt) per groep | Verwijder de map **Podcasts groep 7-8** en leeg daarna de **Prullenbak** van Drive (anders blijven ze daar nog 30 dagen). |
-| Mailboxen van Gijs en Ruben | Het volledige script + links | Verwijder de mails "Podcast ingeleverd: …". |
+| Mailboxen van Gijs en Ruben | Het volledige script + links (Apps Script), of de opname als bijlage (Gmail-route) | Verwijder de mails "Podcast ingeleverd: …". |
+| Gmail van de leerlingen (alleen bij de Gmail-route) | Een kopie van de verstuurde mail **met de opname**, in de map **Verzonden** | Laat de kinderen die mail verwijderen (en de Prullenbak legen), of vraag de ICT-beheerder. |
 | De Chromebooks | Het script per groep (browsergeheugen) en eventuele downloads | Per groep: op het scriptscherm **Script wissen**. Of in Chrome: Instellingen → Privacy → Browsegegevens wissen. Verwijder bestanden uit **Downloads**. |
 | De Chromebooks | **Reservekopie** van opnames die nog niet zijn ingeleverd (browsergeheugen) | Wordt vanzelf gewist zodra de opname is ingeleverd of weggegooid. Staat er op het startscherm nog "Opname gevonden…"? Klik op **Weggooien**. Of wis de browsegegevens. |
 | Apps Script | Logboek met bestandsnamen (groep + titel) | Wordt door Google na een tijd vanzelf opgeschoond. |
@@ -314,6 +371,9 @@ selecteer de implementatie → **Archiveren** (*Archive*).
 | "De Chromebook mag de microfoon niet gebruiken" na per ongeluk "Blokkeren". | Een kind heeft op Blokkeren geklikt. | Klik links in de adresbalk op het **slotje / instellingen-icoon** → Microfoon → **Toestaan** → pagina herladen. |
 | "We kunnen geen microfoon vinden". | Koptelefoon half ingeplugd, of geen microfoon. | Koptelefoon eruit of er goed in, dan "Probeer het opnieuw". |
 | Geluidsmeter beweegt niet. | Verkeerde microfoon gekozen, of microfoon gedempt. | ChromeOS: rechtsonder op de klok → pijltje bij volume → kies de interne microfoon. |
+| Gmail: "Uw bericht is niet bezorgd" of een foutmelding bij Verzenden. | Leerlingaccounts mogen niet mailen naar buiten de school. | Vraag de ICT-beheerder om dat toe te staan voor deze adressen, of gebruik Apps Script / de downloadroute. |
+| Gmail opent niet, of vraagt om in te loggen. | Gmail staat uit voor leerlingen, of het kind is niet ingelogd in Chrome. | Inloggen met het schoolaccount; staat Gmail uit, gebruik dan Apps Script of de downloadroute. |
+| Gmail: de bijlage ontbreekt in de mail. | De paperclip-stap is overgeslagen. | Laat de groep de mail opnieuw versturen met de opname uit Downloads (stap 3 op het scherm). |
 | Inleveren: "Voor de meester: Geen verbinding met Apps Script…". | Geen internet, schoolfilter blokkeert `script.google.com` of `script.googleusercontent.com`, verkeerde URL, of toegang niet op "Iedereen". | Open de /exec-URL op de Chromebook: zie je "Podcaststudio-backend werkt"? Zo niet: zie stap b en c. |
 | Inleveren: "Apps Script meldt: De code klopt niet". | `GEDEELDE_CODE` verschilt tussen `config.js` en Code.gs. | Maak ze precies gelijk. Na een wijziging in Code.gs: **nieuwe versie** implementeren (stap b, tip). |
 | Inleveren: "Apps Script meldt: Onbekende groep". | `GROEPEN` en `GELDIGE_GROEPEN` verschillen. | Maak ze precies gelijk (en nieuwe versie implementeren). |

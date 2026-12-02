@@ -9,6 +9,8 @@ hun leerkrachten.
   - het script wordt automatisch bewaard;
   - van elke opname staat tijdens het opnemen een reservekopie in de browser, die je kunt terugzetten;
   - mislukt het inleveren, dan verschijnen meteen downloadknoppen voor de opname en het script.
+- **Versturen met Gmail:** een kant-en-klare mail aan de leerkrachten (adressen in `config.js`,
+  `GMAIL_ONTVANGERS`); de kinderen voegen de opname zelf toe met de paperclip.
 - **Inleveren wordt gecontroleerd:** Apps Script rekent na of de opname compleet is aangekomen
   (SHA-256) en slaat bij een nieuwe poging niets dubbel op.
 
@@ -24,7 +26,7 @@ hun leerkrachten.
 | `index.html` | De pagina met de vijf stappen: start, script, opnemen, terugluisteren, inleveren. |
 | `style.css` | De opmaak (gemaakt voor 1366 × 768). |
 | `app.js` | Alle logica, met Nederlandse uitleg in de code. |
-| `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
+| `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GMAIL_ONTVANGERS`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
 | `apps-script/Code.gs` | De backend voor Google Apps Script: zet bestanden in Drive en stuurt een mail. |
 | `afbeeldingen/` | Icoon (`icoon.svg` + PNG's), `tegel.png` om te uploaden als tegel, en `deelafbeelding.jpg` voor linkvoorbeelden. `maak-afbeeldingen.js` maakt de PNG's opnieuw. |
 | `manifest.webmanifest` | Naam en iconen voor een snelkoppeling op de Chromebook. |
@@ -72,4 +74,4 @@ Open daarna `http://localhost:8000` in Chrome.
 
 Opnames en scripts zijn persoonsgegevens. Ze staan alleen in de Drive van de leerkracht en in
 de mail. Verwijder ze na het project: zie [HANDLEIDING.md, stap g](HANDLEIDING.md#g-privacy-opnames-verwijderen-na-het-project).
-Deze repository is openbaar: zet hier nooit echte mailadressen of namen van kinderen in.
+Deze repository is openbaar: zet hier nooit namen van kinderen in. De adressen in `GMAIL_ONTVANGERS` zijn bewust openbaar (nodig voor de Gmail-knop); de mailadressen voor Apps Script vul je alleen in de Apps Script-editor in.
