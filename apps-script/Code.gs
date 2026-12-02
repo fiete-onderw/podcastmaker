@@ -71,6 +71,12 @@ const GEDEELDE_CODE = 'verander-mij-podcast-2026';
 //  ▲▲▲ HIERONDER HOEF JE MEESTAL NIETS AAN TE PASSEN ▲▲▲
 // =====================================================================
 
+/**
+ * Versie van deze backend. De controlepagina van de website laat dit zien,
+ * zodat je ziet of de nieuwste Code.gs echt is geïmplementeerd.
+ */
+const BACKEND_VERSIE = '2026-12-02.2';
+
 /** Maximale grootte van één opname in MB (10 minuten is ongeveer 5 MB). */
 const MAX_AUDIO_MB = 25;
 
@@ -104,41 +110,74 @@ function doGet() {
 
 // =====================================================================
 //  doPost: hier komt een ingeleverde podcast binnen.
+//  Met { actie: "controle" } doet de controlepagina van de website
+//  (…/#controle) alleen een controle; er wordt dan niets opgeslagen.
 // =====================================================================
 function doPost(e) {
   try {
-    // 1. Lees de gegevens en controleer alles.
+    // 1. Lees de gegevens en controleer de code.
     const gegevens = leesJson_(e);
     controleerCode_(gegevens.code);
+
+    if (gegevens.actie === 'controle') {
+      return jsonAntwoord_(controleAntwoord_());
+    }
+
+    // 2. Controleer alles van de inzending.
     const groep = controleerGroep_(gegevens.groep);
     const titel = maakTitelVeilig_(gegevens.titel);
     const script = controleerScript_(gegevens.script);
     const duurSeconden = controleerDuur_(gegevens.duurSeconden);
     const formaat = controleerFormaat_(gegevens.mimeType);
     const audioBytes = decodeerAudio_(gegevens.audioBase64);
+    const gecontroleerd = controleerCompleet_(audioBytes, gegevens.audioBytes, gegevens.audioSha256);
 
-    // 2. Zet de bestanden in Drive.
-    const opgeslagen = bewaarInDrive_({
-      groep: groep,
-      titel: titel,
-      script: script,
-      duurSeconden: duurSeconden,
-      formaat: formaat,
-      audioBytes: audioBytes
-    });
-
-    // 3. Stuur de mail. Lukt dat niet, dan staan de bestanden wél in Drive,
-    //    dus melden we toch "gelukt" (met een waarschuwing).
-    let mailVerstuurd = true;
-    try {
-      stuurMail_(opgeslagen);
-    } catch (mailFout) {
-      mailVerstuurd = false;
-      console.error('Mail versturen mislukt: ' + mailFout);
+    // 3. Is deze opname al eerder aangekomen (tweede poging na een time-out)?
+    //    Dan niet nóg een keer opslaan en mailen.
+    const inleverId = controleerInleverId_(gegevens.inleverId);
+    const eerder = markeerInleveringBezig_(inleverId);
+    if (eerder) {
+      console.log('Dubbele inzending genegeerd: ' + inleverId);
+      eerder.dubbel = true;
+      return jsonAntwoord_(eerder);
     }
 
-    console.log('Ingeleverd: ' + opgeslagen.audioNaam);
-    return jsonAntwoord_({ ok: true, bestand: opgeslagen.audioNaam, mailVerstuurd: mailVerstuurd });
+    try {
+      // 4. Zet de bestanden in Drive.
+      const opgeslagen = bewaarInDrive_({
+        groep: groep,
+        titel: titel,
+        script: script,
+        duurSeconden: duurSeconden,
+        formaat: formaat,
+        audioBytes: audioBytes
+      });
+
+      // 5. Stuur de mail. Lukt dat niet, dan staan de bestanden wél in Drive,
+      //    dus melden we toch "gelukt" (met een waarschuwing).
+      let mailVerstuurd = true;
+      try {
+        stuurMail_(opgeslagen);
+      } catch (mailFout) {
+        mailVerstuurd = false;
+        console.error('Mail versturen mislukt: ' + mailFout);
+      }
+
+      const antwoord = {
+        ok: true,
+        bestand: opgeslagen.audioNaam,
+        bytes: audioBytes.length,
+        gecontroleerd: gecontroleerd,
+        mailVerstuurd: mailVerstuurd,
+        inleverId: inleverId
+      };
+      onthoudInlevering_(inleverId, antwoord);
+      console.log('Ingeleverd: ' + opgeslagen.audioNaam + ' (' + audioBytes.length + ' bytes, id ' + inleverId + ')');
+      return jsonAntwoord_(antwoord);
+    } catch (opslagFout) {
+      vergeetInlevering_(inleverId); // zodat een nieuwe poging wél kan
+      throw opslagFout;
+    }
   } catch (fout) {
     // Controlefouten (bijv. verkeerde code) geven we letterlijk door.
     // Andere fouten houden we algemeen, en de details staan in de logboeken.
@@ -147,6 +186,107 @@ function doPost(e) {
       ? fout.message
       : 'Er ging iets mis op de server. Kijk in Apps Script bij "Uitvoeringen" voor details.';
     return jsonAntwoord_({ ok: false, fout: bericht });
+  }
+}
+
+
+// =====================================================================
+//  Controle vanaf de website (…/#controle). Slaat niets op.
+//  Geeft alleen terug wat de controlepagina nodig heeft: geen
+//  mailadressen en geen links naar mappen.
+// =====================================================================
+function controleAntwoord_() {
+  let ontvangersIngevuld = true;
+  try {
+    controleerOntvangers_();
+  } catch (fout) {
+    ontvangersIngevuld = false;
+  }
+
+  let mapBereikbaar = true;
+  const slot = LockService.getScriptLock();
+  try {
+    slot.waitLock(30000);
+    try {
+      haalHoofdmap_();
+    } finally {
+      slot.releaseLock();
+    }
+  } catch (fout) {
+    mapBereikbaar = false;
+    console.error('Controle: hoofdmap niet bereikbaar: ' + fout);
+  }
+
+  let mailQuotum = null;
+  try {
+    mailQuotum = MailApp.getRemainingDailyQuota();
+  } catch (fout) {
+    // geen probleem voor de controle zelf
+  }
+
+  return {
+    ok: true,
+    versie: BACKEND_VERSIE,
+    groepen: GELDIGE_GROEPEN,
+    ontvangersIngevuld: ontvangersIngevuld,
+    mapBereikbaar: mapBereikbaar,
+    mailQuotum: mailQuotum,
+    maxAudioMb: MAX_AUDIO_MB
+  };
+}
+
+
+// =====================================================================
+//  Dubbele inzendingen voorkomen
+//  Elke opname heeft een eigen inleverId. Komt hetzelfde id binnen 6 uur
+//  nog een keer binnen (bijv. omdat het antwoord de eerste keer niet
+//  aankwam), dan sturen we het eerdere antwoord terug in plaats van alles
+//  opnieuw op te slaan en te mailen.
+// =====================================================================
+const INLEVER_ONTHOUD_SECONDEN = 6 * 60 * 60;
+
+function controleerInleverId_(inleverId) {
+  if (inleverId === undefined || inleverId === null || inleverId === '') return '';
+  if (typeof inleverId !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(inleverId)) {
+    throw controlefout_('Ongeldig inleverId.');
+  }
+  return inleverId;
+}
+
+/**
+ * Markeer een inlevering als "bezig". Geeft het eerdere antwoord terug als
+ * deze inlevering al klaar was, of null als we verder kunnen.
+ */
+function markeerInleveringBezig_(inleverId) {
+  if (!inleverId) return null;
+  const sleutel = 'inlevering:' + inleverId;
+  const cache = CacheService.getScriptCache();
+  const slot = LockService.getScriptLock();
+  slot.waitLock(30000);
+  try {
+    const eerder = cache.get(sleutel);
+    if (eerder === 'bezig') {
+      throw controlefout_('Deze opname wordt op dit moment al verwerkt. Wacht een minuut en probeer het dan opnieuw.');
+    }
+    if (eerder) return JSON.parse(eerder);
+    cache.put(sleutel, 'bezig', 15 * 60);
+    return null;
+  } finally {
+    slot.releaseLock();
+  }
+}
+
+function onthoudInlevering_(inleverId, antwoord) {
+  if (!inleverId) return;
+  CacheService.getScriptCache().put('inlevering:' + inleverId, JSON.stringify(antwoord), INLEVER_ONTHOUD_SECONDEN);
+}
+
+function vergeetInlevering_(inleverId) {
+  if (!inleverId) return;
+  try {
+    CacheService.getScriptCache().remove('inlevering:' + inleverId);
+  } catch (fout) {
+    console.error('Kon inlevering niet vergeten: ' + fout);
   }
 }
 
@@ -244,6 +384,39 @@ function decodeerAudio_(audioBase64) {
   }
   if (!bytes || bytes.length === 0) throw controlefout_('De opname is leeg.');
   return bytes;
+}
+
+
+/**
+ * Controleer of de opname compleet en onbeschadigd is aangekomen.
+ * De website stuurt het aantal bytes en een SHA-256-"vingerafdruk" mee.
+ * Wij rekenen die hier opnieuw uit; is er één byte anders, dan klopt de
+ * vingerafdruk niet meer. Geeft true terug als er gecontroleerd is.
+ */
+function controleerCompleet_(bytes, verwachtAantal, verwachteSha256) {
+  let gecontroleerd = false;
+  if (verwachtAantal !== undefined && verwachtAantal !== null) {
+    if (Number(verwachtAantal) !== bytes.length) {
+      throw controlefout_('De opname is niet compleet aangekomen (' + bytes.length + ' van ' +
+        verwachtAantal + ' bytes). Probeer het opnieuw.');
+    }
+    gecontroleerd = true;
+  }
+  if (verwachteSha256 !== undefined && verwachteSha256 !== null && verwachteSha256 !== '') {
+    if (typeof verwachteSha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(verwachteSha256)) {
+      throw controlefout_('Ongeldige controlecode (SHA-256) meegestuurd.');
+    }
+    const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes);
+    const hex = digest.map(function (b) {
+      const waarde = (b < 0 ? b + 256 : b).toString(16);
+      return waarde.length === 1 ? '0' + waarde : waarde;
+    }).join('');
+    if (hex !== verwachteSha256.toLowerCase()) {
+      throw controlefout_('De opname is beschadigd aangekomen (controlecode klopt niet). Probeer het opnieuw.');
+    }
+    gecontroleerd = true;
+  }
+  return gecontroleerd;
 }
 
 
@@ -411,7 +584,7 @@ function jsonAntwoord_(object) {
 //  - Bekijk het resultaat onderaan in het "Uitvoeringslogboek".
 // =====================================================================
 function testInstellingen() {
-  const meldingen = [];
+  const meldingen = ['Podcaststudio-backend, versie ' + BACKEND_VERSIE];
 
   // Ontvangers
   try {
