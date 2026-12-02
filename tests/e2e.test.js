@@ -146,7 +146,8 @@ const nepGoogle = https.createServer({ key: fs.readFileSync(SLEUTEL), cert: fs.r
 function configMet(aanpassingen) {
   let bron = fs.readFileSync(path.join(ROOT, "config.js"), "utf8");
   for (const [sleutel, waarde] of Object.entries(aanpassingen)) {
-    const patroon = new RegExp("(\\n\\s*" + sleutel + ":\\s*)([^,\\n]+)(,?)");
+    // Waarde is een lijst [ … ] (ook over meerdere regels) of één waarde tot de komma.
+    const patroon = new RegExp("(\\n\\s*" + sleutel + ":\\s*)(\\[[\\s\\S]*?\\]|[^,\\n]+)(,?)");
     assert.ok(patroon.test(bron), "config-sleutel niet gevonden: " + sleutel);
     bron = bron.replace(patroon, (_, voor, __, komma) => voor + JSON.stringify(waarde) + komma);
   }
@@ -494,9 +495,9 @@ async function main() {
   });
 
   // --- C. Geen URL ingevuld: alleen-downloaden-stand ---
-  await test("APPS_SCRIPT_URL leeg → 'inleveren met downloaden'", async () => {
+  await test("APPS_SCRIPT_URL leeg én geen Gmail → 'inleveren met downloaden'", async () => {
     nep.verzoeken = [];
-    const { context, pagina } = await nieuwePagina({ config: { APPS_SCRIPT_URL: "" } });
+    const { context, pagina } = await nieuwePagina({ config: { APPS_SCRIPT_URL: "", GMAIL_ONTVANGERS: [] } });
     await startTotScript(pagina);
     await pagina.fill("#script-invoer", "Sanne: Hallo!");
     await pagina.click("#knop-naar-opnemen");
@@ -506,8 +507,114 @@ async function main() {
     await pagina.waitForSelector("#inleveren-mislukt:not([hidden])");
     assert.match(await pagina.textContent("#mislukt-kop"), /Inleveren gaat vandaag met downloaden/);
     assert.strictEqual(await pagina.isVisible("#knop-opnieuw-inleveren"), false);
+    assert.strictEqual(await pagina.isVisible("#knop-naar-gmail"), false, "geen Gmail-knop zonder adressen");
     assert.strictEqual(nep.verzoeken.length, 0, "er mag niets verstuurd worden");
     await pagina.screenshot({ path: path.join(SCREENSHOTS, "5-alleen-downloaden.png") });
+    await context.close();
+  });
+
+  // --- C2. Versturen met Gmail ---
+  await test("Gmail: geen Apps Script → drie stappen, mail met de juiste adressen, onderwerp en tekst", async () => {
+    nep.verzoeken = [];
+    const { context, pagina, problemen } = await nieuwePagina({ config: { APPS_SCRIPT_URL: "" } });
+    await startTotScript(pagina);
+    await pagina.fill("#script-invoer", SCRIPT);
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await neemOp(pagina, { opnemenMs: 1500, pauzeMs: 300, verderMs: 300 });
+    await pagina.click("#knop-inleveren");
+    await pagina.waitForSelector("#inleveren-gmail:not([hidden])");
+    assert.strictEqual(await pagina.textContent("#kop-inleveren"), "Inleveren met Gmail");
+    assert.strictEqual(await pagina.textContent("#gmail-naar"), "r.zegers1@student.han.nl, GSC.fieten@student.han.nl");
+
+    // Stap 2 werkt pas na het downloaden van de opname.
+    assert.strictEqual(await pagina.getAttribute("#gmail-openen", "href"), null, "nog geen link vóór het downloaden");
+    assert.strictEqual(await pagina.isVisible("#gmail-eerst"), true);
+    await pagina.click("#gmail-openen");
+    await pagina.waitForTimeout(400);
+    assert.strictEqual(context.pages().length, 1, "er mag nog geen Gmail-tabblad open gaan");
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "5-gmail-stap1.png"), fullPage: true });
+
+    const [dl] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#gmail-download-audio")]);
+    const audioNaam = dl.suggestedFilename();
+    assert.match(await pagina.textContent("#gmail-gedownload"), /Ga door naar stap 2/);
+    assert.strictEqual(await pagina.isVisible("#gmail-eerst"), false);
+    assert.strictEqual(await pagina.textContent("#gmail-bestand-audio"), audioNaam, "stap 3 noemt de juiste bestandsnaam");
+
+    // De link naar Gmail controleren.
+    const href = await pagina.getAttribute("#gmail-openen", "href");
+    const url = new URL(href);
+    assert.strictEqual(url.origin + url.pathname, "https://mail.google.com/mail/");
+    assert.strictEqual(url.searchParams.get("view"), "cm");
+    assert.strictEqual(url.searchParams.get("fs"), "1");
+    assert.strictEqual(url.searchParams.get("to"), "r.zegers1@student.han.nl,GSC.fieten@student.han.nl");
+    assert.strictEqual(url.searchParams.get("su"), "Podcast ingeleverd: Groepje 2 – Alles over Japan");
+    const body = url.searchParams.get("body");
+    for (const stuk of ["Hallo meester,", "Groep: Groepje 2", "Titel: Alles over Japan", "- de opname: " + audioNaam,
+      "Noor: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?"]) {
+      assert.ok(body.includes(stuk), "mailtekst bevat: " + stuk);
+    }
+    assert.strictEqual(await pagina.getAttribute("#gmail-openen", "target"), "_blank");
+    assert.match(await pagina.getAttribute("#gmail-openen", "rel"), /noopener/);
+
+    // Klikken opent Gmail in een nieuw tabblad (hier nagebootst, we gaan niet echt naar Google).
+    await context.route("https://mail.google.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<p>nep-Gmail</p>" }));
+    const [gmailTab] = await Promise.all([context.waitForEvent("page"), pagina.click("#gmail-openen")]);
+    await gmailTab.waitForLoadState();
+    assert.ok(gmailTab.url().startsWith("https://mail.google.com/mail/?view=cm&fs=1&to="), gmailTab.url());
+    await gmailTab.close();
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "5-gmail.png"), fullPage: true });
+
+    // "We hebben de mail verstuurd" vraagt eerst bevestiging.
+    await pagina.click("#gmail-klaar");
+    await pagina.waitForSelector("#bevestig-dialoog[open]");
+    await pagina.click("#bevestig-ja");
+    await pagina.waitForSelector("#inleveren-gelukt:not([hidden])");
+    assert.match(await pagina.textContent("#gelukt-kop"), /Jullie mail is verstuurd/);
+    assert.match(await pagina.textContent("#gelukt-details"), /Verzonden/);
+    await pagina.click("#knop-naar-begin");
+    await pagina.waitForSelector("#scherm-start:not([hidden])");
+    await pagina.waitForTimeout(300);
+    assert.strictEqual(await pagina.isVisible("#herstel"), false, "reservekopie gewist na versturen");
+    assert.strictEqual(nep.verzoeken.length, 0, "niets naar Apps Script gestuurd");
+    assert.deepStrictEqual(problemen, [], "geen fouten in de console");
+    await context.close();
+  });
+
+  await test("Gmail: heel lang script → niet in de mail (link blijft kort), wel in de bijlage", async () => {
+    const lang = Array.from({ length: 120 }, (_, i) => "Sanne: Dit is zin nummer " + (i + 1) + " van ons hele lange script over Japan.").join("\n");
+    const { context, pagina } = await nieuwePagina({ config: { APPS_SCRIPT_URL: "" } });
+    await startTotScript(pagina);
+    await pagina.fill("#script-invoer", lang);
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await neemOp(pagina, { opnemenMs: 1000, pauzeMs: 300, verderMs: 300 });
+    await pagina.click("#knop-inleveren");
+    await pagina.waitForSelector("#inleveren-gmail:not([hidden])");
+    await Promise.all([pagina.waitForEvent("download"), pagina.click("#gmail-download-audio")]);
+    const href = await pagina.getAttribute("#gmail-openen", "href");
+    assert.ok(href.length <= 7000, "link niet te lang: " + href.length);
+    const body = new URL(href).searchParams.get("body");
+    assert.match(body, /te lang voor in de mail\. Het zit in de bijlage/);
+    assert.ok(!body.includes("zin nummer 120"));
+    await context.close();
+  });
+
+  await test("Gmail als reserve: inleveren via Apps Script mislukt → 'Verstuur het met Gmail'", async () => {
+    nep.modus = "inlogpagina"; nep.verzoeken = []; nieuweBackend();
+    const { context, pagina } = await nieuwePagina();
+    await startTotScript(pagina);
+    await pagina.fill("#script-invoer", "Sanne: Hallo!");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await neemOp(pagina, { opnemenMs: 1000, pauzeMs: 300, verderMs: 300 });
+    await pagina.click("#knop-inleveren");
+    await pagina.waitForSelector("#inleveren-mislukt:not([hidden])", { timeout: 15000 });
+    assert.strictEqual(await pagina.isVisible("#knop-naar-gmail"), true);
+    await pagina.click("#knop-naar-gmail");
+    await pagina.waitForSelector("#inleveren-gmail:not([hidden])");
+    assert.match(await pagina.textContent("#gmail-intro"), /Geen zorgen/);
+    nep.modus = "ok";
     await context.close();
   });
 
