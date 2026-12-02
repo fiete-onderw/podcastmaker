@@ -80,7 +80,17 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
   font-size: 1.4rem;
   font-weight: 800;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+.logo-icoon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+body[data-scherm="opnemen"] .logo-icoon { width: 28px; height: 28px; border-radius: 7px; }
 .stappen {
   display: flex;
   flex-wrap: wrap;

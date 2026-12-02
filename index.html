@@ -17,15 +17,39 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src https://script.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Podcaststudio</title>
-  <!-- Een leeg icoon, zodat de browser niet naar favicon.ico gaat zoeken. -->
-  <link rel="icon" href="data:,">
+  <meta name="description" content="Schrijf een podcastscript, neem het op met een autocue en lever het in. Voor groep 7/8.">
+  <meta name="theme-color" content="#4b2fd0">
+
+  <!-- Iconen: in het tabblad, op de Chromebook-plank en op telefoons.
+       De afbeeldingen staan in de map afbeeldingen/ (zie maak-afbeeldingen.js). -->
+  <link rel="icon" href="afbeeldingen/icoon.svg" type="image/svg+xml">
+  <link rel="icon" href="afbeeldingen/icoon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="afbeeldingen/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- Voorbeeld als je de link deelt (Classroom, Teams, WhatsApp, …).
+       Deze adressen moeten volledig zijn; verandert de naam van de site,
+       pas ze dan hier aan. Bezoekers laden hier niets extra's door. -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="nl_NL">
+  <meta property="og:site_name" content="Podcaststudio">
+  <meta property="og:title" content="Podcaststudio">
+  <meta property="og:description" content="Maak je eigen podcast in de klas: schrijven, opnemen en inleveren. Voor groep 7/8.">
+  <meta property="og:url" content="https://fiete-onderw.github.io/podcastmaker/">
+  <meta property="og:image" content="https://fiete-onderw.github.io/podcastmaker/afbeeldingen/deelafbeelding.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Paars icoon met een microfoon en gele en blauwe geluidsgolven, met de tekst Podcaststudio.">
+  <meta name="twitter:card" content="summary_large_image">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-scherm="start">
   <a class="skiplink" href="#hoofd">Ga meteen naar de inhoud</a>
 
   <header class="kop">
-    <p class="logo"><span aria-hidden="true">🎙️</span> Podcaststudio</p>
+    <p class="logo"><img class="logo-icoon" src="afbeeldingen/icoon.svg" alt="" width="36" height="36"> Podcaststudio</p>
     <ol class="stappen" aria-label="Stappen">
       <li data-stap="start">1. Start</li>
       <li data-stap="script">2. Script</li>

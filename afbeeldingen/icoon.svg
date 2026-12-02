@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Podcaststudio">
+  <!-- Podcaststudio-icoon: een microfoon met geluidsgolven van twee sprekers.
+       Paars = de kleur van de website, geel en lichtblauw = sprekerkleuren. -->
+  <defs>
+    <linearGradient id="achtergrond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5d40f2"/>
+      <stop offset="1" stop-color="#36209e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#achtergrond)"/>
+  <g fill="none" stroke-linecap="round">
+    <!-- geluidsgolven links (geel) en rechts (lichtblauw) -->
+    <path d="M141 104 A150 150 0 0 0 141 296" stroke="#ffd966" stroke-width="22"/>
+    <path d="M92 85 A200 200 0 0 0 92 315" stroke="#ffd966" stroke-width="18"/>
+    <path d="M371 104 A150 150 0 0 1 371 296" stroke="#7fd8ff" stroke-width="22"/>
+    <path d="M420 85 A200 200 0 0 1 420 315" stroke="#7fd8ff" stroke-width="18"/>
+    <!-- houder, steel en voet van de microfoon -->
+    <path d="M176 230 v15 a80 80 0 0 0 160 0 v-15" stroke="#ffffff" stroke-width="26"/>
+    <path d="M256 325 V385 M211 389 H301" stroke="#ffffff" stroke-width="26"/>
+  </g>
+  <!-- de microfoon zelf -->
+  <rect x="211" y="125" width="90" height="150" rx="45" fill="#ffffff"/>
+  <g stroke="#cfc6ff" stroke-width="9" stroke-linecap="round">
+    <path d="M232 170 H280 M232 200 H280 M232 230 H280"/>
+  </g>
+</svg>
