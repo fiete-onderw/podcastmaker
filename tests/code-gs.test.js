@@ -7,125 +7,9 @@
 // =====================================================================
 
 "use strict";
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
 const assert = require("assert");
 
-const CODE_PAD = path.join(__dirname, "..", "apps-script", "Code.gs");
-
-// ---------- Nep-versies van de Apps Script-diensten ----------
-function maakNepGoogle() {
-  let volgnummer = 0;
-  const mails = [];
-  const eigenschappen = {};
-  const alleMappen = [];
-
-  function maakIterator(lijst) {
-    let i = 0;
-    return { hasNext: () => i < lijst.length, next: () => lijst[i++] };
-  }
-
-  function maakMap(naam) {
-    const map = {
-      id: "map" + (++volgnummer),
-      naam,
-      submappen: [],
-      bestanden: [],
-      getId() { return this.id; },
-      getName() { return this.naam; },
-      getUrl() { return "https://drive.google.com/drive/folders/" + this.id; },
-      isTrashed() { return false; },
-      getFoldersByName(n) { return maakIterator(this.submappen.filter((m) => m.naam === n)); },
-      createFolder(n) { const m = maakMap(n); this.submappen.push(m); return m; },
-      createFile(a, b, c) {
-        const bestand = typeof a === "string"
-          ? { naam: a, inhoud: b, mime: c }
-          : { naam: a.name, inhoud: a.bytes, mime: a.mime };
-        bestand.getUrl = () => "https://drive.google.com/file/d/bestand" + (++volgnummer);
-        this.bestanden.push(bestand);
-        return bestand;
-      }
-    };
-    alleMappen.push(map);
-    return map;
-  }
-  const root = maakMap("Mijn Drive");
-
-  function formatDate(datum, tijdzone, patroon) {
-    const delen = {};
-    new Intl.DateTimeFormat("nl-NL", {
-      timeZone: tijdzone, year: "numeric", month: "numeric", day: "numeric",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23"
-    }).formatToParts(datum).forEach((p) => { delen[p.type] = p.value; });
-    const twee = (s) => String(s).padStart(2, "0");
-    return patroon
-      .replace(/'([^']*)'/g, (_, t) => "\u0001" + t + "\u0002")
-      .replace("yyyy", delen.year)
-      .replace("MM", twee(delen.month))
-      .replace("dd", twee(delen.day))
-      .replace("HH", twee(delen.hour))
-      .replace("mm", twee(delen.minute))
-      .replace(/(^|[^\u0001\w])M(?=[^\w])/, (m, voor) => voor + Number(delen.month))
-      .replace(/(^|[^\u0001\w])d(?=[^\w])/, (m, voor) => voor + Number(delen.day))
-      .replace(/\u0001|\u0002/g, "");
-  }
-
-  const nep = {
-    ContentService: {
-      MimeType: { JSON: "application/json" },
-      createTextOutput(tekst) {
-        return {
-          tekst, mime: "text/plain",
-          setMimeType(m) { this.mime = m; return this; },
-          getContent() { return this.tekst; }
-        };
-      }
-    },
-    Utilities: {
-      base64Decode(s) {
-        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) throw new Error("Invalid base64");
-        return Array.from(Buffer.from(s, "base64")).map((b) => (b > 127 ? b - 256 : b));
-      },
-      newBlob(bytes, mime, name) { return { bytes, mime, name }; },
-      formatDate
-    },
-    DriveApp: {
-      getRootFolder: () => root,
-      getFolderById(id) {
-        const m = alleMappen.find((x) => x.id === id);
-        if (!m) throw new Error("Not found");
-        return m;
-      },
-      createFolder(n) { return root.createFolder(n); }
-    },
-    MimeType: { PLAIN_TEXT: "text/plain" },
-    PropertiesService: {
-      getScriptProperties: () => ({
-        getProperty: (k) => (k in eigenschappen ? eigenschappen[k] : null),
-        setProperty: (k, v) => { eigenschappen[k] = v; }
-      })
-    },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    MailApp: {
-      sendEmail(opties) { mails.push(opties); },
-      getRemainingDailyQuota: () => 1500
-    },
-    console: { log() {}, error() {}, warn() {} }
-  };
-  return { nep, mails, root };
-}
-
-/** Laad Code.gs in een afgeschermde omgeving. Optioneel de bron aanpassen. */
-function laadCode(aanpassen) {
-  let bron = fs.readFileSync(CODE_PAD, "utf8");
-  if (aanpassen) bron = aanpassen(bron);
-  const google = maakNepGoogle();
-  const context = vm.createContext({ ...google.nep, JSON, Math, Date, Number, String, Error, isFinite });
-  // "const" bovenin Code.gs is niet zichtbaar als eigenschap; daarom exporteren we de functies.
-  vm.runInContext(bron + "\n;this.__doPost = doPost; this.__doGet = doGet;", context);
-  return { context, ...google };
-}
+const { laadCode, ECHTE_ADRESSEN } = require("./nep-google");
 
 function post(context, gegevens) {
   const e = gegevens === undefined ? {} : { postData: { contents: JSON.stringify(gegevens), type: "text/plain" } };
@@ -134,9 +18,8 @@ function post(context, gegevens) {
   return JSON.parse(uit.getContent());
 }
 
-const ECHTE_ADRESSEN = (bron) => bron
-  .replace("VUL-IN-mailadres-gijs@voorbeeld.nl", "gijs@school.example")
-  .replace("VUL-IN-mailadres-ruben@voorbeeld.nl", "ruben@school.example");
+const AUDIO = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4, 200, 255]);
+const sha256 = (buf) => require("crypto").createHash("sha256").update(buf).digest("hex");
 
 const geldig = () => ({
   code: "verander-mij-podcast-2026",
@@ -145,7 +28,10 @@ const geldig = () => ({
   script: "Sanne: Welkom bij onze podcast over Japan!\nDaan: Vandaag: sushi.",
   duurSeconden: 205,
   mimeType: "audio/webm;codecs=opus",
-  audioBase64: Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]).toString("base64")
+  audioBase64: AUDIO.toString("base64"),
+  audioBytes: AUDIO.length,
+  audioSha256: sha256(AUDIO),
+  inleverId: "3f2b9c1e-1111-4abc-9def-000000000001"
 });
 
 let geslaagd = 0;
@@ -180,7 +66,9 @@ test("geldige inzending: bestanden in Drive en mail verstuurd", () => {
   const [audio, txt] = groepsmap.bestanden;
   assert.match(audio.naam, /^Groepje 3 - Alles over Japan - \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.webm$/);
   assert.strictEqual(audio.mime, "audio/webm");
-  assert.strictEqual(audio.inhoud.length, 8);
+  assert.strictEqual(audio.inhoud.length, AUDIO.length);
+  assert.strictEqual(uit.gecontroleerd, true, "volledigheid gecontroleerd");
+  assert.strictEqual(uit.bytes, AUDIO.length);
   assert.strictEqual(txt.naam, audio.naam.replace(/\.webm$/, ".txt"));
   assert.ok(txt.inhoud.includes("Sanne: Welkom bij onze podcast over Japan!"));
   assert.ok(txt.inhoud.includes("3:25 (min:sec)"));
@@ -206,9 +94,9 @@ test("mp4 krijgt extensie .m4a", () => {
 
 test("tweede inzending gebruikt dezelfde hoofdmap en groepsmap", () => {
   const { context, root } = laadCode(ECHTE_ADRESSEN);
-  post(context, geldig());
-  post(context, geldig());
-  post(context, { ...geldig(), groep: "Groepje 1" });
+  post(context, { ...geldig(), inleverId: "id-aaaaaaaa-1" });
+  post(context, { ...geldig(), inleverId: "id-aaaaaaaa-2" });
+  post(context, { ...geldig(), groep: "Groepje 1", inleverId: "id-aaaaaaaa-3" });
   const hoofdmappen = root.submappen.filter((m) => m.naam === "Podcasts groep 7-8");
   assert.strictEqual(hoofdmappen.length, 1);
   assert.strictEqual(hoofdmappen[0].submappen.length, 2);
@@ -287,6 +175,84 @@ test("te lang script wordt geweigerd", () => {
   const uit = post(context, { ...geldig(), script: "a".repeat(50001) });
   assert.strictEqual(uit.ok, false);
   assert.match(uit.fout, /te lang/);
+});
+
+test("controle: geeft versie, groepen en status terug, en slaat niets op", () => {
+  const { context, root, mails } = laadCode(ECHTE_ADRESSEN);
+  const uit = post(context, { code: "verander-mij-podcast-2026", actie: "controle" });
+  assert.strictEqual(uit.ok, true);
+  assert.match(uit.versie, /^\d{4}-\d{2}-\d{2}/);
+  assert.strictEqual(uit.groepen.length, 8);
+  assert.strictEqual(uit.ontvangersIngevuld, true);
+  assert.strictEqual(uit.mapBereikbaar, true);
+  assert.strictEqual(uit.mailQuotum, 1500);
+  assert.strictEqual(mails.length, 0, "controle mag niet mailen");
+  const hoofdmap = root.submappen.find((m) => m.naam === "Podcasts groep 7-8");
+  assert.strictEqual(hoofdmap.submappen.length, 0, "controle maakt geen groepsmappen of bestanden");
+  assert.ok(!JSON.stringify(uit).includes("@"), "geen mailadressen in het antwoord");
+});
+
+test("controle: placeholders in ONTVANGERS worden gemeld", () => {
+  const { context } = laadCode();
+  const uit = post(context, { code: "verander-mij-podcast-2026", actie: "controle" });
+  assert.strictEqual(uit.ontvangersIngevuld, false);
+});
+
+test("controle: verkeerde code wordt geweigerd", () => {
+  const { context } = laadCode(ECHTE_ADRESSEN);
+  const uit = post(context, { code: "fout", actie: "controle" });
+  assert.strictEqual(uit.ok, false);
+  assert.match(uit.fout, /code klopt niet/);
+});
+
+test("onvolledige opname (aantal bytes klopt niet) wordt geweigerd", () => {
+  const { context, root } = laadCode(ECHTE_ADRESSEN);
+  const uit = post(context, { ...geldig(), audioBytes: AUDIO.length + 5 });
+  assert.strictEqual(uit.ok, false);
+  assert.match(uit.fout, /niet compleet aangekomen/);
+  assert.strictEqual(root.submappen.length, 0, "er mag niets in Drive komen");
+});
+
+test("beschadigde opname (SHA-256 klopt niet) wordt geweigerd", () => {
+  const { context } = laadCode(ECHTE_ADRESSEN);
+  const uit = post(context, { ...geldig(), audioSha256: sha256(Buffer.from("iets anders")) });
+  assert.strictEqual(uit.ok, false);
+  assert.match(uit.fout, /beschadigd/);
+});
+
+test("dubbele inzending (zelfde inleverId): één keer opslaan en mailen", () => {
+  const { context, root, mails } = laadCode(ECHTE_ADRESSEN);
+  const eerste = post(context, geldig());
+  const tweede = post(context, geldig());
+  assert.strictEqual(eerste.ok, true);
+  assert.strictEqual(tweede.ok, true);
+  assert.strictEqual(tweede.dubbel, true);
+  assert.strictEqual(tweede.bestand, eerste.bestand);
+  assert.strictEqual(root.submappen[0].submappen[0].bestanden.length, 2, "maar één audio + één script");
+  assert.strictEqual(mails.length, 1, "maar één mail");
+});
+
+test("inzending die nog bezig is: tweede poging krijgt 'wacht even'", () => {
+  const { context, cache } = laadCode(ECHTE_ADRESSEN);
+  cache.set("inlevering:" + geldig().inleverId, "bezig");
+  const uit = post(context, geldig());
+  assert.strictEqual(uit.ok, false);
+  assert.match(uit.fout, /al verwerkt/);
+});
+
+test("mislukt opslaan: een nieuwe poging met hetzelfde id kan daarna wél", () => {
+  const { context, cache } = laadCode(ECHTE_ADRESSEN);
+  context.DriveApp.getRootFolder = () => { throw new Error("Drive tijdelijk stuk"); };
+  const eerste = post(context, geldig());
+  assert.strictEqual(eerste.ok, false);
+  assert.strictEqual(cache.has("inlevering:" + geldig().inleverId), false, "id is weer vrijgegeven");
+});
+
+test("ongeldig inleverId wordt geweigerd", () => {
+  const { context } = laadCode(ECHTE_ADRESSEN);
+  const uit = post(context, { ...geldig(), inleverId: "<script>" });
+  assert.strictEqual(uit.ok, false);
+  assert.match(uit.fout, /inleverId/);
 });
 
 console.log(process.exitCode ? "\nEr zijn tests mislukt." : "\nAlle " + geslaagd + " tests geslaagd.");

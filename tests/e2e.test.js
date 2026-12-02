@@ -22,6 +22,7 @@ const path = require("path");
 const { execSync, execFileSync, spawnSync } = require("child_process");
 const assert = require("assert");
 const { chromium } = require("playwright");
+const { laadCode, ECHTE_ADRESSEN } = require("./nep-google");
 
 const ROOT = path.join(__dirname, "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "podcaststudio-e2e-"));
@@ -58,9 +59,26 @@ const appServer = http.createServer((req, res) => {
 });
 
 // ---------------------------------------------------------------------
-// 3. Nep-Apps Script (gedraagt zich zoals de echte web-app)
+// 3. Nep-Apps Script: draait de ÉCHTE apps-script/Code.gs (met nep-Drive
+//    en nep-Gmail), en gedraagt zich op het netwerk zoals Google:
+//    302-doorverwijzing naar script.googleusercontent.com met CORS-header.
 // ---------------------------------------------------------------------
-const nep = { modus: "ok", verzoeken: [], laatsteInzending: null };
+const nep = { modus: "ok", verzoeken: [], inzendingen: [], laatsteInzending: null, backend: null };
+
+/** Start een verse backend (lege Drive, geen mails). Optioneel Code.gs aanpassen. */
+function nieuweBackend(aanpassen) {
+  nep.backend = laadCode((bron) => {
+    const metAdressen = ECHTE_ADRESSEN(bron);
+    return aanpassen ? aanpassen(metAdressen) : metAdressen;
+  });
+  nep.inzendingen = [];
+  nep.laatsteInzending = null;
+  return nep.backend;
+}
+function bestandenInDrive() {
+  const hoofdmap = nep.backend.root.submappen.find((m) => m.naam === "Podcasts groep 7-8");
+  return hoofdmap ? hoofdmap.submappen.flatMap((g) => g.bestanden.map((b) => g.naam + "/" + b.naam)) : [];
+}
 const antwoorden = new Map();
 let teller = 0;
 
@@ -69,7 +87,9 @@ const nepGoogle = https.createServer({ key: fs.readFileSync(SLEUTEL), cert: fs.r
   let body = "";
   req.on("data", (d) => { body += d; });
   req.on("end", () => {
-    nep.verzoeken.push({ methode: req.method, host, pad: req.url, contentType: req.headers["content-type"] || "", origin: req.headers.origin || "" });
+    let inleverId = null;
+    try { inleverId = JSON.parse(body).inleverId || null; } catch (fout) { /* geen JSON */ }
+    nep.verzoeken.push({ methode: req.method, host, pad: req.url, contentType: req.headers["content-type"] || "", origin: req.headers.origin || "", inleverId });
 
     // Apps Script kent geen OPTIONS: een preflight zou hier mislukken.
     if (req.method === "OPTIONS") { res.writeHead(405); res.end(); return; }
@@ -81,18 +101,23 @@ const nepGoogle = https.createServer({ key: fs.readFileSync(SLEUTEL), cert: fs.r
       }
       if (nep.modus === "http500") { res.writeHead(500, { "Access-Control-Allow-Origin": "*" }); res.end("kapot"); return; }
 
-      let antwoord;
+      // Laat de echte doPost uit Code.gs het verzoek afhandelen.
       try {
         const gegevens = JSON.parse(body);
-        nep.laatsteInzending = gegevens;
-        antwoord = nep.modus === "weigeren"
-          ? { ok: false, fout: "De code klopt niet." }
-          : { ok: true, bestand: "test.m4a", mailVerstuurd: true };
-      } catch (fout) {
-        antwoord = { ok: false, fout: "geen json" };
+        if (gegevens.actie !== "controle") {
+          nep.laatsteInzending = gegevens;
+          nep.inzendingen.push(gegevens);
+        }
+      } catch (fout) { /* Code.gs meldt dit zelf */ }
+      const uitvoer = nep.backend.context.__doPost({ postData: { contents: body, type: req.headers["content-type"] } });
+      if (nep.modus === "antwoordKwijt") {
+        // Apps Script heeft alles opgeslagen, maar het antwoord komt nooit aan
+        // (bijv. wifi valt weg op het verkeerde moment).
+        req.socket.destroy();
+        return;
       }
       const sleutel = "k" + (++teller);
-      antwoorden.set(sleutel, antwoord);
+      antwoorden.set(sleutel, JSON.parse(uitvoer.getContent()));
       // Echte Apps Script: 302 naar script.googleusercontent.com, met CORS-header.
       res.writeHead(302, {
         Location: "https://script.googleusercontent.com/macros/echo?user_content_key=" + sleutel,
@@ -243,7 +268,7 @@ async function main() {
 
   // --- A. De hele route: schrijven, opnemen met pauze, luisteren, downloaden, inleveren ---
   await test("hele route: script → opnemen met pauze → terugluisteren → download → inleveren", async () => {
-    nep.modus = "ok"; nep.verzoeken = []; nep.laatsteInzending = null;
+    nep.modus = "ok"; nep.verzoeken = []; nieuweBackend();
     const { context, pagina, problemen, externe } = await nieuwePagina();
     await pagina.screenshot({ path: path.join(SCREENSHOTS, "1-start.png") });
 
@@ -297,6 +322,7 @@ async function main() {
     await pagina.waitForFunction(() => document.querySelector("#opname-status").textContent.includes("Bezig met opnemen"));
     assert.strictEqual(await pagina.isDisabled("#knop-terug-script"), true, "terug naar script mag niet tijdens opnemen");
     await pagina.waitForTimeout(3000);
+    assert.strictEqual(await pagina.isVisible("#stilte-melding"), false, "geen stiltewaarschuwing als er geluid is");
     await pagina.screenshot({ path: path.join(SCREENSHOTS, "3-opnemen-bezig.png") });
     await pagina.click("#knop-pauze");
     const timerBijPauze = await pagina.textContent("#timer");
@@ -338,6 +364,7 @@ async function main() {
     await pagina.click("#knop-inleveren");
     await pagina.waitForSelector("#inleveren-gelukt:not([hidden])", { timeout: 15000 });
     assert.match(await pagina.textContent("#gelukt-details"), /Alles over Japan.*Groepje 2.*meester Gijs en meester Ruben/);
+    assert.match(await pagina.textContent("#gelukt-controle"), /Gecontroleerd: de opname is compleet aangekomen/);
     await pagina.screenshot({ path: path.join(SCREENSHOTS, "5-ingeleverd.png") });
 
     // Wat kwam er bij "Apps Script" binnen?
@@ -356,10 +383,25 @@ async function main() {
     fs.writeFileSync(ontvangen, Buffer.from(inz.audioBase64, "base64"));
     assert.strictEqual(fs.statSync(ontvangen).size, fs.statSync(audioPad).size, "geüploade audio = gedownloade audio");
     decodeerDuur(ontvangen);
+    assert.strictEqual(inz.audioBytes, fs.statSync(ontvangen).size, "meegestuurd aantal bytes klopt");
+    assert.strictEqual(inz.audioSha256, require("crypto").createHash("sha256").update(fs.readFileSync(ontvangen)).digest("hex"),
+      "meegestuurde SHA-256 klopt");
+    assert.match(inz.inleverId, /^[0-9a-f-]{36}$/);
 
-    // Terug naar begin zonder vraag (want ingeleverd)
+    // Wat staat er in de (nep-)Drive en de (nep-)mail van de échte Code.gs?
+    const bestanden = bestandenInDrive();
+    assert.strictEqual(bestanden.length, 2, bestanden.join(", "));
+    assert.match(bestanden[0], /^Groepje 2\/Groepje 2 - Alles over Japan - .*\.(m4a|webm)$/);
+    assert.match(bestanden[1], /^Groepje 2\/Groepje 2 - Alles over Japan - .*\.txt$/);
+    assert.strictEqual(nep.backend.mails.length, 1);
+    assert.strictEqual(nep.backend.mails[0].subject, "Podcast ingeleverd: Groepje 2 – Alles over Japan");
+    assert.ok(nep.backend.mails[0].body.includes("Noor: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?"));
+
+    // Terug naar begin zonder vraag (want ingeleverd), en geen reservekopie meer
     await pagina.click("#knop-naar-begin");
     await pagina.waitForSelector("#scherm-start:not([hidden])");
+    await pagina.waitForTimeout(300);
+    assert.strictEqual(await pagina.isVisible("#herstel"), false, "reservekopie gewist na inleveren");
 
     assert.deepStrictEqual(externe, [], "geen externe verzoeken");
     assert.deepStrictEqual(problemen, [], "geen fouten in de console");
@@ -368,7 +410,7 @@ async function main() {
 
   // --- B. Inleveren mislukt: downloadknoppen en opnieuw proberen ---
   await test("inleveren mislukt (inlogpagina / geen CORS) → twee downloadknoppen, daarna opnieuw proberen lukt", async () => {
-    nep.modus = "inlogpagina"; nep.verzoeken = [];
+    nep.modus = "inlogpagina"; nep.verzoeken = []; nieuweBackend();
     const { context, pagina } = await nieuwePagina();
     await startTotScript(pagina, "Groepje 5", "Vulkanen");
     await pagina.fill("#script-invoer", "Ali: Vulkanen zijn bergen die vuur spuwen.");
@@ -399,12 +441,39 @@ async function main() {
     nep.modus = "ok";
     await pagina.click("#knop-opnieuw-inleveren");
     await pagina.waitForSelector("#inleveren-gelukt:not([hidden])", { timeout: 15000 });
+    const ids = nep.verzoeken.filter((v) => v.methode === "POST").map((v) => v.inleverId);
+    assert.strictEqual(ids.length, 2);
+    assert.strictEqual(ids[0], ids[1], "beide pogingen hebben hetzelfde inleverId");
+    assert.strictEqual(bestandenInDrive().length, 2);
+    await context.close();
+  });
+
+  // --- B2. Antwoord kwijt: opslaan lukte wél, nieuwe poging maakt niets dubbel ---
+  await test("antwoord kwam niet aan → nieuwe poging: niets dubbel opgeslagen of gemaild", async () => {
+    nep.modus = "antwoordKwijt"; nep.verzoeken = []; nieuweBackend();
+    const { context, pagina } = await nieuwePagina();
+    await startTotScript(pagina, "Groepje 4", "Dubbeltest");
+    await pagina.fill("#script-invoer", "Ali: Dit is een test.");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await neemOp(pagina, { opnemenMs: 1500, pauzeMs: 300, verderMs: 300 });
+    await pagina.click("#knop-inleveren");
+    await pagina.waitForSelector("#inleveren-mislukt:not([hidden])", { timeout: 15000 });
+    assert.strictEqual(bestandenInDrive().length, 2, "eerste poging is wél opgeslagen");
+    assert.strictEqual(nep.backend.mails.length, 1);
+
+    nep.modus = "ok";
+    await pagina.click("#knop-opnieuw-inleveren");
+    await pagina.waitForSelector("#inleveren-gelukt:not([hidden])", { timeout: 15000 });
+    assert.match(await pagina.textContent("#gelukt-controle"), /niets dubbel opgeslagen/);
+    assert.strictEqual(bestandenInDrive().length, 2, "geen dubbele bestanden");
+    assert.strictEqual(nep.backend.mails.length, 1, "geen dubbele mail");
     await context.close();
   });
 
   await test("Apps Script meldt een fout (ok:false) → foutmelding voor de meester + downloads", async () => {
-    nep.modus = "weigeren";
-    const { context, pagina } = await nieuwePagina();
+    nep.modus = "ok"; nieuweBackend();
+    const { context, pagina } = await nieuwePagina({ config: { GEDEELDE_CODE: "verkeerde-code" } });
     await startTotScript(pagina);
     await pagina.fill("#script-invoer", "Sanne: Hallo!");
     await pagina.click("#knop-naar-opnemen");
@@ -413,6 +482,7 @@ async function main() {
     await pagina.click("#knop-inleveren");
     await pagina.waitForSelector("#inleveren-mislukt:not([hidden])", { timeout: 15000 });
     assert.match(await pagina.textContent("#mislukt-technisch"), /Apps Script meldt: De code klopt niet/);
+    assert.strictEqual(bestandenInDrive().length, 0, "niets opgeslagen bij verkeerde code");
     assert.strictEqual(await pagina.isVisible("#download-audio"), true);
     assert.strictEqual(await pagina.isVisible("#download-script"), true);
     nep.modus = "ok";
@@ -579,6 +649,208 @@ async function main() {
     await p.waitForSelector("#mic-fout:not([hidden])", { timeout: 8000 });
     assert.match(await p.textContent("#mic-fout-tekst"), /mag de microfoon niet gebruiken/);
     await b2.close();
+  });
+
+  // --- L. Reservekopie: pagina sluit midden in een opname ---
+  await test("pagina sluit tijdens het opnemen → opname terugzetten en inleveren", async () => {
+    nep.modus = "ok"; nep.verzoeken = []; nieuweBackend();
+    const { context, pagina } = await nieuwePagina();
+    await startTotScript(pagina, "Groepje 6", "Crashtest");
+    await pagina.fill("#script-invoer", "Sanne: We testen de reservekopie.");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await pagina.click("#knop-opnemen");
+    await pagina.waitForFunction(() => document.querySelector("#opname-status").textContent.includes("Bezig met opnemen"));
+    await pagina.waitForTimeout(3500);
+    await pagina.close(); // zoals een crash of een dichtgeklapte klep: geen kans meer om iets te bewaren
+
+    const pagina2 = await context.newPage();
+    const config = configMet({ APPS_SCRIPT_URL: EXEC_URL, AFTELLEN_SECONDEN: 1 });
+    await pagina2.route("**/config.js", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: config }));
+    await pagina2.goto(`http://localhost:${APP_POORT}/`);
+    await pagina2.waitForSelector("#herstel:not([hidden])", { timeout: 5000 });
+    assert.match(await pagina2.textContent("#herstel-lijst"), /Groepje 6 – "Crashtest" \((2|3) seconden/);
+    await pagina2.screenshot({ path: path.join(SCREENSHOTS, "1-start-herstel.png") });
+    await pagina2.click("#herstel-lijst .hoofdknop");
+    await pagina2.waitForSelector("#scherm-luisteren:not([hidden])");
+    assert.match(await pagina2.textContent("#luister-melding"), /teruggezet uit de reservekopie/);
+
+    const [dl] = await Promise.all([pagina2.waitForEvent("download"), pagina2.click("#klein-download-audio")]);
+    const pad = path.join(TMP, "hersteld-" + dl.suggestedFilename());
+    await dl.saveAs(pad);
+    const duur = decodeerDuur(pad);
+    assert.ok(duur > 1.5 && duur < 4.5, "teruggezette opname is speelbaar, duur " + duur);
+    console.log(`      teruggezet: ${codecVan(pad).replace(/\n/g, ", ")} | ${duur.toFixed(2)} s`);
+
+    await pagina2.click("#knop-inleveren");
+    await pagina2.waitForSelector("#inleveren-gelukt:not([hidden])", { timeout: 15000 });
+    assert.strictEqual(nep.laatsteInzending.groep, "Groepje 6");
+    assert.strictEqual(nep.laatsteInzending.script, "Sanne: We testen de reservekopie.");
+    await pagina2.click("#knop-naar-begin");
+    await pagina2.waitForTimeout(300);
+    assert.strictEqual(await pagina2.isVisible("#herstel"), false, "na inleveren is de reservekopie weg");
+    await context.close();
+  });
+
+  await test("reservekopie weggooien vraagt bevestiging en wist hem", async () => {
+    const { context, pagina } = await nieuwePagina();
+    await startTotScript(pagina, "Groepje 7", "Weggooitest");
+    await pagina.fill("#script-invoer", "Daan: Hallo.");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await neemOp(pagina, { opnemenMs: 1500, pauzeMs: 300, verderMs: 300 }); // gestopt, niet ingeleverd
+    await pagina.close();
+    const pagina2 = await context.newPage();
+    await pagina2.goto(`http://localhost:${APP_POORT}/`);
+    await pagina2.waitForSelector("#herstel:not([hidden])", { timeout: 5000 });
+    await pagina2.click("#herstel-lijst .klein");
+    await pagina2.waitForSelector("#bevestig-dialoog[open]");
+    await pagina2.click("#bevestig-ja");
+    await pagina2.waitForSelector("#herstel", { state: "hidden" });
+    await pagina2.reload();
+    await pagina2.waitForTimeout(500);
+    assert.strictEqual(await pagina2.isVisible("#herstel"), false, "na herladen nog steeds weg");
+    await context.close();
+  });
+
+  // --- M. Stiltewaarschuwing ---
+  await test("stiltewaarschuwing als de microfoon niets hoort, weg bij pauze", async () => {
+    const { context, pagina } = await nieuwePagina({
+      config: { STILTE_WAARSCHUWING_SECONDEN: 2 },
+      initScript: () => {
+        // Een "microfoon" die alleen stilte geeft.
+        navigator.mediaDevices.getUserMedia = async () => {
+          const ctx = new AudioContext();
+          const bron = ctx.createConstantSource();
+          bron.offset.value = 0;
+          const doel = ctx.createMediaStreamDestination();
+          bron.connect(doel);
+          bron.start();
+          return doel.stream;
+        };
+      }
+    });
+    await startTotScript(pagina);
+    await pagina.fill("#script-invoer", "Sanne: Hallo!");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await pagina.waitForFunction(() => !document.querySelector("#knop-opnemen").disabled);
+    await pagina.click("#knop-opnemen");
+    await pagina.waitForSelector("#stilte-melding:not([hidden])", { timeout: 6000 });
+    assert.match(await pagina.textContent("#stilte-melding"), /We horen bijna niets/);
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "3-opnemen-stilte.png") });
+    await pagina.click("#knop-pauze");
+    await pagina.waitForSelector("#stilte-melding", { state: "hidden" });
+    await pagina.click("#knop-stop");
+    await pagina.waitForSelector("#scherm-luisteren:not([hidden])");
+    await context.close();
+  });
+
+  // --- N. Scherm aan houden ---
+  await test("scherm blijft aan op het opnamescherm (Wake Lock) en wordt daarna losgelaten", async () => {
+    const { context, pagina } = await nieuwePagina({
+      initScript: () => {
+        window.__wakeLock = [];
+        Object.defineProperty(navigator, "wakeLock", {
+          configurable: true,
+          value: {
+            request: async (soort) => {
+              window.__wakeLock.push("aan:" + soort);
+              return { release: async () => { window.__wakeLock.push("los"); }, addEventListener() {} };
+            }
+          }
+        });
+      }
+    });
+    await startTotScript(pagina);
+    await pagina.fill("#script-invoer", "Sanne: Hallo!");
+    await pagina.click("#knop-naar-opnemen");
+    await pagina.waitForSelector("#scherm-opnemen:not([hidden])");
+    await pagina.waitForFunction(() => window.__wakeLock.includes("aan:screen"));
+    await pagina.waitForFunction(() => !document.querySelector("#knop-terug-script").disabled);
+    await pagina.click("#knop-terug-script");
+    await pagina.waitForFunction(() => window.__wakeLock.includes("los"));
+    assert.deepStrictEqual(await pagina.evaluate(() => window.__wakeLock), ["aan:screen", "los"]);
+    await context.close();
+  });
+
+  // --- O. Controlepagina voor de meester ---
+  await test("controlepagina: alles goed ingesteld → geen problemen, niets opgeslagen of gemaild", async () => {
+    nep.modus = "ok"; nep.verzoeken = [];
+    nieuweBackend((bron) => bron.replace("const GEDEELDE_CODE = 'verander-mij-podcast-2026';", "const GEDEELDE_CODE = 'zonnebloem-47';"));
+    const { context, pagina, problemen } = await nieuwePagina({ config: { GEDEELDE_CODE: "zonnebloem-47" } });
+    await pagina.goto(`http://localhost:${APP_POORT}/#controle`);
+    await pagina.waitForSelector("#scherm-controle:not([hidden])");
+    await pagina.click("#knop-controle-start");
+    await pagina.waitForFunction(() => !document.querySelector("#knop-controle-start").disabled &&
+      document.querySelectorAll(".controle-groep").length === 3, null, { timeout: 15000 });
+    const fouten = await pagina.$$eval(".controle-item.fout", (els) => els.map((e) => e.textContent));
+    assert.deepStrictEqual(fouten, [], "geen problemen verwacht");
+    const tekst = await pagina.textContent("#controle-resultaten");
+    for (const verwacht of ["De Apps Script-URL ziet er goed uit", "GEDEELDE_CODE is aangepast", "Apps Script is bereikbaar en antwoordt",
+      "Backendversie 2026-", "GEDEELDE_CODE is gelijk", "De groepen zijn gelijk", "Mailadressen (ONTVANGERS) zijn ingevuld",
+      "De Drive-map is bereikbaar", "nog 1500 mails", "Reservekopie van opnames werkt", "Scripts worden automatisch bewaard"]) {
+      assert.ok(tekst.includes(verwacht), "verwacht in controle: " + verwacht);
+    }
+    assert.match(await pagina.textContent("#controle-samenvatting"), /^(✓ Alles in orde|! Geen problemen)/);
+    assert.strictEqual(bestandenInDrive().length, 0, "controle slaat niets op");
+    assert.strictEqual(nep.backend.mails.length, 0, "controle verstuurt geen mail");
+    assert.ok(!nep.verzoeken.some((v) => v.methode === "OPTIONS"), "ook de controle zonder preflight");
+
+    await pagina.click("#knop-controle-microfoon");
+    await pagina.waitForSelector("#controle-microfoon-uitslag.goed", { timeout: 10000 });
+    assert.match(await pagina.textContent("#controle-microfoon-uitslag"), /De microfoon werkt/);
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "6-controle-goed.png"), fullPage: true });
+    assert.deepStrictEqual(problemen, [], "geen fouten in de console");
+
+    await pagina.click("text=← Naar de Podcaststudio");
+    await pagina.waitForSelector("#scherm-start:not([hidden])");
+    await context.close();
+  });
+
+  await test("controlepagina: verschillende groepen, lege mailadressen, standaardcode → duidelijk gemeld", async () => {
+    nep.modus = "ok";
+    nieuweBackend((bron) => bron
+      .replace("'Groepje 8'", "'Groepje 9'")
+      .replace("gijs@school.example", "VUL-IN-mailadres-gijs@voorbeeld.nl"));
+    const { context, pagina } = await nieuwePagina();
+    await pagina.goto(`http://localhost:${APP_POORT}/#controle`);
+    await pagina.click("#knop-controle-start");
+    await pagina.waitForSelector("#controle-samenvatting.fout", { timeout: 15000 });
+    const fouten = (await pagina.$$eval(".controle-item.fout", (els) => els.map((e) => e.textContent))).join("\n");
+    assert.match(fouten, /groepen zijn niet gelijk.*alleen in config\.js: Groepje 8; alleen in Code\.gs: Groepje 9/);
+    assert.match(fouten, /ONTVANGERS\) zijn nog niet ingevuld/);
+    const letop = (await pagina.$$eval(".controle-item.letop", (els) => els.map((e) => e.textContent))).join("\n");
+    assert.match(letop, /nog de standaardcode/);
+    assert.match(await pagina.textContent("#controle-samenvatting"), /2 problemen gevonden/);
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "6-controle-problemen.png"), fullPage: true });
+    await context.close();
+  });
+
+  await test("controlepagina: verkeerde code, /dev-link en lege URL worden herkend", async () => {
+    nieuweBackend();
+    let r = await nieuwePagina({ config: { GEDEELDE_CODE: "andere-code" } });
+    await r.pagina.goto(`http://localhost:${APP_POORT}/#controle`);
+    await r.pagina.click("#knop-controle-start");
+    await r.pagina.waitForSelector("#controle-samenvatting.fout", { timeout: 15000 });
+    assert.match(await r.pagina.textContent("#controle-resultaten"), /GEDEELDE_CODE is niet gelijk in config\.js en Code\.gs/);
+    await r.context.close();
+
+    r = await nieuwePagina({ config: { APPS_SCRIPT_URL: "https://script.google.com/macros/s/TEST-ID/dev" } });
+    await r.pagina.goto(`http://localhost:${APP_POORT}/#controle`);
+    await r.pagina.click("#knop-controle-start");
+    await r.pagina.waitForSelector("#controle-samenvatting.fout", { timeout: 15000 });
+    assert.match(await r.pagina.textContent("#controle-resultaten"), /Dit is de \/dev-testlink/);
+    await r.context.close();
+
+    r = await nieuwePagina({ config: { APPS_SCRIPT_URL: "" } });
+    await r.pagina.goto(`http://localhost:${APP_POORT}/#controle`);
+    await r.pagina.click("#knop-controle-start");
+    await r.pagina.waitForFunction(() => document.querySelectorAll(".controle-groep").length === 3, null, { timeout: 15000 });
+    const tekst = await r.pagina.textContent("#controle-resultaten");
+    assert.match(tekst, /APPS_SCRIPT_URL is leeg/);
+    assert.match(tekst, /Overgeslagen: er is geen Apps Script-URL ingevuld/);
+    await r.context.close();
   });
 
   // --- J. Toetsenbord ---
