@@ -558,6 +558,34 @@ code {
 .controle-uitslag.letop { border-color: #d88a00; background: #fff8e6; color: #5a3600; }
 .controle-uitslag.fout { border-color: var(--rood); background: #fde8ea; color: #6e0b17; }
 
+/* ---------- Versturen met Gmail (drie stappen) ---------- */
+.gmail-route { border-color: var(--hoofdkleur); max-width: 1000px; }
+.gmail-stappen { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.gmail-stap {
+  border: 2px solid var(--rand);
+  border-radius: var(--hoek);
+  padding: 12px 18px;
+  background: #faf9ff;
+}
+.gmail-stap h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; }
+.gmail-stap p { margin: 4px 0; }
+.stapnummer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--hoofdkleur);
+  color: #fff;
+  font-weight: 800;
+}
+.gmail-uitleg { margin: 4px 0 12px; padding-left: 1.4em; font-size: 1.05rem; }
+.gmail-uitleg li { margin-bottom: 6px; }
+/* Een link-knop die (nog) niet werkt. */
+.knop.uit { opacity: 0.45; cursor: not-allowed; }
+
 /* ---------- Bevestigingsvenster ---------- */
 dialog {
   border: 3px solid var(--hoofdkleur);

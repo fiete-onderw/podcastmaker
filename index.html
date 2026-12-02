@@ -252,7 +252,7 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       <!-- 5b: gelukt -->
       <div id="inleveren-gelukt" class="kaart midden gelukt" hidden>
         <p class="vinkje-groot" aria-hidden="true">✓</p>
-        <p class="groot-tekst">Gelukt! Jullie podcast is ingeleverd.</p>
+        <p class="groot-tekst" id="gelukt-kop">Gelukt! Jullie podcast is ingeleverd.</p>
         <p id="gelukt-details"></p>
         <p id="gelukt-controle" class="gecontroleerd" hidden></p>
         <p>Goed gedaan! 🎉</p>
@@ -269,10 +269,48 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         </div>
         <p id="mislukt-gedownload" class="goed" role="status" hidden></p>
         <div class="knoppenrij">
+          <button id="knop-naar-gmail" class="knop groot" type="button" hidden>✉ Verstuur het met Gmail</button>
           <button id="knop-opnieuw-inleveren" class="knop" type="button">↻ Probeer nog een keer in te leveren</button>
           <button id="knop-terug-luisteren" class="knop" type="button">← Terug naar luisteren</button>
         </div>
         <p class="voor-meester">Voor de meester: <span id="mislukt-technisch"></span></p>
+      </div>
+
+      <!-- 5d: versturen met Gmail (in drie stappen) -->
+      <div id="inleveren-gmail" class="kaart gmail-route" hidden>
+        <p class="groot-tekst">Versturen met Gmail</p>
+        <p id="gmail-intro">Zo komt jullie podcast bij de meester. Doe de stappen één voor één.</p>
+        <ol class="gmail-stappen">
+          <li class="gmail-stap" id="gmail-stap-1">
+            <h2><span class="stapnummer" aria-hidden="true">1</span> Download jullie opname en script</h2>
+            <div class="knoppenrij">
+              <a id="gmail-download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
+              <a id="gmail-download-script" class="knop groot" href="#" download>⬇ Download het script</a>
+            </div>
+            <p id="gmail-gedownload" class="goed" role="status" hidden></p>
+          </li>
+          <li class="gmail-stap" id="gmail-stap-2">
+            <h2><span class="stapnummer" aria-hidden="true">2</span> Open de mail in Gmail</h2>
+            <p>De mail staat al klaar, met de adressen van de meester erin.</p>
+            <div class="knoppenrij">
+              <a id="gmail-openen" class="knop groot hoofdknop uit" target="_blank" rel="noopener noreferrer">✉ Open Gmail</a>
+              <span id="gmail-eerst" class="tip">Download eerst de opname (stap 1).</span>
+            </div>
+            <p class="tip">Naar: <span id="gmail-naar"></span></p>
+          </li>
+          <li class="gmail-stap" id="gmail-stap-3">
+            <h2><span class="stapnummer" aria-hidden="true">3</span> Doe de bestanden erbij en verstuur</h2>
+            <ol class="gmail-uitleg">
+              <li>Klik in Gmail onderaan op de <strong>paperclip 📎</strong> (Bijlagen toevoegen).</li>
+              <li>Klik links op <strong>Downloads</strong>.</li>
+              <li>Klik op de opname: <strong id="gmail-bestand-audio"></strong>.<br>
+                Houd <strong>Ctrl</strong> ingedrukt en klik ook op het script: <strong id="gmail-bestand-script"></strong>.
+                Klik dan op <strong>Openen</strong>.</li>
+              <li>Wacht tot de bestanden helemaal geladen zijn. Klik dan op <strong>Verzenden</strong>.</li>
+            </ol>
+            <button id="gmail-klaar" class="knop groot" type="button">✓ We hebben de mail verstuurd</button>
+          </li>
+        </ol>
       </div>
 
       <div class="knoppenrij rechts">

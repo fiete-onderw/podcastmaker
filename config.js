@@ -24,6 +24,19 @@ const CONFIG = {
   GEDEELDE_CODE: "verander-mij-podcast-2026",
 
   // -------------------------------------------------------------------
+  // ▼▼▼ PAS AAN: versturen met Gmail ▼▼▼
+  // De kinderen krijgen een kant-en-klare mail in Gmail, met deze adressen
+  // erin. De opname voegen ze zelf toe met de paperclip (een link naar
+  // Gmail kan geen bijlage meesturen).
+  //  - Is APPS_SCRIPT_URL leeg? Dan is Gmail de manier van inleveren.
+  //  - Is APPS_SCRIPT_URL ingevuld? Dan is Gmail de reserve als
+  //    inleveren via Apps Script mislukt.
+  // Let op: deze adressen zijn openbaar (iedereen kan config.js lezen).
+  // Lege lijst [] = geen Gmail-knop.
+  // -------------------------------------------------------------------
+  GMAIL_ONTVANGERS: ["r.zegers1@student.han.nl", "GSC.fieten@student.han.nl"],
+
+  // -------------------------------------------------------------------
   // ▼▼▼ PAS AAN: de namen van de groepjes ▼▼▼
   // Alleen groepsnamen, GEEN namen van kinderen.
   // Moet precies hetzelfde zijn als GELDIGE_GROEPEN in Code.gs.

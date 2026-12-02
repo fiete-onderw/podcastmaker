@@ -1301,11 +1301,11 @@ function zetDownloadsKlaar() {
   const audioNaam = basis + "." + toestand.extensie;
   const scriptNaam = basis + ".txt";
 
-  for (const id of ["download-audio", "klein-download-audio"]) {
+  for (const id of ["download-audio", "klein-download-audio", "gmail-download-audio"]) {
     $(id).href = toestand.opnameUrl;
     $(id).download = audioNaam;
   }
-  for (const id of ["download-script", "klein-download-script"]) {
+  for (const id of ["download-script", "klein-download-script", "gmail-download-script"]) {
     $(id).href = toestand.scriptUrl;
     $(id).download = scriptNaam;
   }
@@ -1506,11 +1506,17 @@ async function leverIn() {
   $("inleveren-bezig").hidden = false;
   $("inleveren-gelukt").hidden = true;
   $("inleveren-mislukt").hidden = true;
+  $("inleveren-gmail").hidden = true;
   $("knop-naar-begin").hidden = true;
 
   try {
     if (!inleverenIngesteld()) {
-      toonMislukt(null);
+      // Geen Apps Script: inleveren gaat met Gmail (of anders met downloaden).
+      if (gmailIngesteld()) {
+        toonGmailRoute("hoofdroute");
+      } else {
+        toonMislukt(null);
+      }
       return;
     }
     if (toestand.opnameBlob.size > MAX_UPLOAD_MB * 1024 * 1024) {
@@ -1553,6 +1559,8 @@ async function leverIn() {
 function toonGelukt(uitkomst) {
   toestand.ingeleverd = true;
   $("kop-inleveren").textContent = "Ingeleverd!";
+  $("gelukt-kop").textContent = "Gelukt! Jullie podcast is ingeleverd.";
+  $("inleveren-gmail").hidden = true;
   $("inleveren-bezig").hidden = true;
   $("inleveren-mislukt").hidden = true;
   $("inleveren-gelukt").hidden = false;
@@ -1586,7 +1594,9 @@ function toonMislukt(fout) {
   $("inleveren-bezig").hidden = true;
   $("inleveren-gelukt").hidden = true;
   $("inleveren-mislukt").hidden = false;
+  $("inleveren-gmail").hidden = true;
   $("mislukt-gedownload").hidden = true;
+  $("knop-naar-gmail").hidden = !gmailIngesteld();
 
   if (fout === null) {
     // Er is geen Apps Script-adres ingevuld: alleen-downloaden-stand.
@@ -1613,6 +1623,15 @@ function toonMislukt(fout) {
 
 function downloadGeklikt(soort) {
   if (soort === "audio") toestand.audioGedownload = true;
+  if (toestand.scherm === "inleveren" && !$("inleveren-gmail").hidden) {
+    const melding = $("gmail-gedownload");
+    melding.textContent = toestand.audioGedownload
+      ? "✓ De opname staat in de map Downloads. Ga door naar stap 2."
+      : "✓ Het script staat in de map Downloads. Download ook de opname.";
+    melding.hidden = false;
+    werkGmailKnopBij();
+    return;
+  }
   if (toestand.scherm === "inleveren") {
     const melding = $("mislukt-gedownload");
     melding.textContent = soort === "audio"
@@ -1620,6 +1639,132 @@ function downloadGeklikt(soort) {
       : "✓ Het script wordt gedownload. Je vindt het in de map Downloads.";
     melding.hidden = false;
   }
+}
+
+// ---------- 9b. Versturen met Gmail ----------
+//
+// Een link naar Gmail kan de ontvangers, het onderwerp en de tekst al
+// invullen, maar GEEN bijlage meesturen (dat staat geen enkele browser toe).
+// Daarom: 1) opname downloaden, 2) Gmail openen, 3) bijlage toevoegen.
+
+// Gmail-links mogen niet te lang worden; is het script te lang, dan zetten
+// we het niet in de mail (het zit dan alleen in de bijlage).
+const GMAIL_MAX_LINK_LENGTE = 7000;
+
+/** De geldige mailadressen uit config.js. */
+function gmailOntvangers() {
+  const lijst = Array.isArray(CONFIG.GMAIL_ONTVANGERS) ? CONFIG.GMAIL_ONTVANGERS : [];
+  return lijst.map((adres) => String(adres).trim()).filter((adres) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(adres));
+}
+
+function gmailIngesteld() {
+  return gmailOntvangers().length > 0;
+}
+
+/** De tekst van de mail. Met of zonder het hele script erin. */
+function gmailTekst(metScript) {
+  const basis = basisBestandsnaam();
+  const tijdstip = (toestand.opnameTijdstip || new Date()).toLocaleString("nl-NL", {
+    day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+  const regels = [
+    "Hallo meester,",
+    "",
+    "Hier is onze podcast!",
+    "",
+    "Groep: " + toestand.groep,
+    "Titel: " + toestand.titel,
+    "Duur: " + alsDuurTekst(toestand.duurSeconden),
+    "Opgenomen op: " + tijdstip,
+    "",
+    "In de bijlage:",
+    "- de opname: " + basis + "." + toestand.extensie,
+    "- het script: " + basis + ".txt",
+    "",
+    "Groetjes van " + toestand.groep,
+    ""
+  ];
+  if (metScript) {
+    regels.push("----- Ons script -----", "", toestand.script, "");
+  } else {
+    regels.push("(Ons script is te lang voor in de mail. Het zit in de bijlage.)", "");
+  }
+  regels.push("Verstuurd vanuit de Podcaststudio.");
+  return regels.join("\n");
+}
+
+/** De link die Gmail opent met een kant-en-klare nieuwe mail. */
+function gmailLink() {
+  const maak = (tekst) => "https://mail.google.com/mail/?view=cm&fs=1" +
+    "&to=" + encodeURIComponent(gmailOntvangers().join(",")) +
+    "&su=" + encodeURIComponent("Podcast ingeleverd: " + toestand.groep + " – " + toestand.titel) +
+    "&body=" + encodeURIComponent(tekst);
+  const metScript = maak(gmailTekst(true));
+  return metScript.length <= GMAIL_MAX_LINK_LENGTE ? metScript : maak(gmailTekst(false));
+}
+
+/** "Open Gmail" werkt pas als de opname gedownload is (anders valt er niets toe te voegen). */
+function werkGmailKnopBij() {
+  const knop = $("gmail-openen");
+  const klaar = toestand.audioGedownload && toestand.opnameBlob !== null;
+  if (klaar) {
+    knop.href = gmailLink();
+    knop.classList.remove("uit");
+    knop.removeAttribute("aria-disabled");
+  } else {
+    knop.removeAttribute("href"); // een link zonder adres doet niets
+    knop.classList.add("uit");
+    knop.setAttribute("aria-disabled", "true");
+  }
+  $("gmail-eerst").hidden = klaar;
+}
+
+/**
+ * Laat de drie Gmail-stappen zien.
+ * reden: "hoofdroute" (geen Apps Script) of "reserve" (Apps Script lukte niet).
+ */
+function toonGmailRoute(reden) {
+  zetDownloadsKlaar();
+  $("inleveren-bezig").hidden = true;
+  $("inleveren-gelukt").hidden = true;
+  $("inleveren-mislukt").hidden = true;
+  $("inleveren-gmail").hidden = false;
+  $("gmail-gedownload").hidden = true;
+
+  const basis = basisBestandsnaam();
+  $("gmail-bestand-audio").textContent = basis + "." + toestand.extensie;
+  $("gmail-bestand-script").textContent = basis + ".txt";
+  $("gmail-naar").textContent = gmailOntvangers().join(", ");
+  $("gmail-intro").textContent = reden === "reserve"
+    ? "Geen zorgen: zo komt jullie podcast toch bij de meester. Doe de stappen één voor één."
+    : "Zo komt jullie podcast bij de meester. Doe de stappen één voor één.";
+  $("kop-inleveren").textContent = "Inleveren met Gmail";
+  werkGmailKnopBij();
+  $("knop-naar-begin").hidden = false;
+  $("kop-inleveren").focus();
+}
+
+/** De kinderen zeggen dat de mail verstuurd is. */
+async function gmailVerstuurd() {
+  const zeker = await vraagBevestiging(
+    "Is de mail verstuurd?",
+    "Hebben jullie in Gmail op Verzenden geklikt, en zat de opname erbij als bijlage?",
+    "Ja, verstuurd!"
+  );
+  if (!zeker) return;
+  toestand.ingeleverd = true;
+  Reserve.verwijder(toestand.opnameId); // reservekopie niet meer nodig
+  $("inleveren-gmail").hidden = true;
+  $("inleveren-mislukt").hidden = true;
+  $("inleveren-gelukt").hidden = false;
+  $("kop-inleveren").textContent = "Verstuurd!";
+  $("gelukt-kop").textContent = "Goed gedaan! Jullie mail is verstuurd.";
+  $("gelukt-details").textContent = "\"" + toestand.titel + "\" van " + toestand.groep +
+    " gaat naar " + CONFIG.LEERKRACHTEN + ". Kijk voor de zekerheid in Gmail bij Verzonden: " +
+    "daar moet jullie mail staan, met de opname erbij.";
+  $("gelukt-controle").hidden = true;
+  $("knop-naar-begin").hidden = false;
+  $("kop-inleveren").focus();
 }
 
 async function naarBegin() {
@@ -1734,6 +1879,21 @@ function controleerInstellingen(meld) {
       "Hij moet beginnen met https://script.google.com/ en eindigen op /exec.");
   } else {
     meld("goed", "De Apps Script-URL ziet er goed uit.", "Hij eindigt op /exec.");
+  }
+
+  // Gmail
+  const gmail = gmailOntvangers();
+  const opgegeven = Array.isArray(CONFIG.GMAIL_ONTVANGERS) ? CONFIG.GMAIL_ONTVANGERS : [];
+  if (opgegeven.length > gmail.length) {
+    meld("fout", "Een adres in GMAIL_ONTVANGERS klopt niet.", "Controleer: " + opgegeven.join(", "));
+  } else if (gmail.length === 0) {
+    meld(inleverenIngesteld() ? "goed" : "letop", "Versturen met Gmail staat uit (GMAIL_ONTVANGERS is leeg).",
+      inleverenIngesteld() ? "" : "Zonder Apps Script en zonder Gmail moeten kinderen hun bestanden zelf inleveren.");
+  } else {
+    meld("goed", "Versturen met Gmail: de mail gaat naar " + gmail.join(", ") + ".",
+      (inleverenIngesteld() ? "Gmail is de reserve als inleveren via Apps Script mislukt. "
+        : "Gmail is nu de manier van inleveren. ") +
+      "Test met een leerlingaccount of mailen naar buiten de school mag (handleiding: Versturen met Gmail).");
   }
 
   // Gedeelde code
@@ -2057,6 +2217,13 @@ function koppelKnoppen() {
 
   // Scherm 5
   $("knop-opnieuw-inleveren").addEventListener("click", leverIn);
+  $("knop-naar-gmail").addEventListener("click", () => toonGmailRoute("reserve"));
+  $("gmail-klaar").addEventListener("click", gmailVerstuurd);
+  $("gmail-download-audio").addEventListener("click", () => downloadGeklikt("audio"));
+  $("gmail-download-script").addEventListener("click", () => downloadGeklikt("script"));
+  $("gmail-openen").addEventListener("click", (gebeurtenis) => {
+    if (!$("gmail-openen").hasAttribute("href")) gebeurtenis.preventDefault();
+  });
   $("knop-terug-luisteren").addEventListener("click", () => toonScherm("luisteren"));
   $("knop-naar-begin").addEventListener("click", naarBegin);
 
