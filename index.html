@@ -49,13 +49,13 @@
   <a class="skiplink" href="#hoofd">Ga meteen naar de inhoud</a>
 
   <header class="kop">
-    <p class="logo"><img class="logo-icoon" src="afbeeldingen/icoon.svg" alt="" width="36" height="36"> Podcaststudio</p>
+    <p class="logo"><img class="logo-icoon" src="afbeeldingen/icoon.svg" alt="" width="36" height="36"> <span data-tekst="sitenaam">Podcaststudio</span></p>
     <ol class="stappen" aria-label="Stappen">
-      <li data-stap="start">1. Start</li>
-      <li data-stap="script">2. Script</li>
-      <li data-stap="opnemen">3. Opnemen</li>
-      <li data-stap="luisteren">4. Luisteren</li>
-      <li data-stap="inleveren">5. Inleveren</li>
+      <li data-stap="start" data-tekst="stap-start">1. Start</li>
+      <li data-stap="script" data-tekst="stap-script">2. Script</li>
+      <li data-stap="opnemen" data-tekst="stap-opnemen">3. Opnemen</li>
+      <li data-stap="luisteren" data-tekst="stap-luisteren">4. Luisteren</li>
+      <li data-stap="inleveren" data-tekst="stap-inleveren">5. Inleveren</li>
     </ol>
   </header>
 
@@ -65,58 +65,58 @@
 
     <!-- ============ SCHERM 1: START ============ -->
     <section id="scherm-start" class="scherm" aria-labelledby="kop-start">
-      <h1 id="kop-start" tabindex="-1">Welkom in de Podcaststudio!</h1>
-      <p class="intro">Jullie gaan een eigen podcast maken. Eerst schrijven jullie een script,
+      <h1 id="kop-start" tabindex="-1" data-tekst="start-kop">Welkom in de Podcaststudio!</h1>
+      <p class="intro" data-tekst="start-intro">Jullie gaan een eigen podcast maken. Eerst schrijven jullie een script,
         daarna nemen jullie het op en dan leveren jullie het in.</p>
 
       <!-- Alleen zichtbaar als er een opname is die nog niet is ingeleverd
            (bijvoorbeeld na een crash of als de pagina per ongeluk dichtging). -->
       <div id="herstel" class="kaart herstel" role="region" aria-labelledby="herstel-kop" hidden>
-        <h2 id="herstel-kop">Opname gevonden die nog niet is ingeleverd</h2>
-        <p>Deze opname staat nog bewaard op deze Chromebook. Is hij van jullie? Zet hem terug en lever hem in.</p>
+        <h2 id="herstel-kop" data-tekst="herstel-kop">Opname gevonden die nog niet is ingeleverd</h2>
+        <p data-tekst="herstel-uitleg">Deze opname staat nog bewaard op deze Chromebook. Is hij van jullie? Zet hem terug en lever hem in.</p>
         <ul id="herstel-lijst" class="herstel-lijst"></ul>
       </div>
 
       <div class="kaart formulier">
-        <label for="groep-keuze">Wie zijn jullie?</label>
+        <label for="groep-keuze" data-tekst="groep-label">Wie zijn jullie?</label>
         <select id="groep-keuze">
-          <option value="">— Kies jullie groep —</option>
+          <option value="" data-tekst="groep-kies">— Kies jullie groep —</option>
         </select>
 
-        <label for="titel-invoer">Titel van jullie aflevering</label>
+        <label for="titel-invoer" data-tekst="titel-label">Titel van jullie aflevering</label>
         <input id="titel-invoer" type="text" maxlength="60" autocomplete="off"
-               spellcheck="true" placeholder="Bijvoorbeeld: Alles over Japan">
+               spellcheck="true" placeholder="Bijvoorbeeld: Alles over Japan" data-tekst="titel-voorbeeld" data-tekst-attr="placeholder">
 
         <p id="start-teruggevonden" class="goed" role="status" hidden></p>
         <p id="start-fout" class="foutje" role="alert" hidden></p>
       </div>
 
       <div class="knoppenrij rechts">
-        <button id="knop-naar-script" class="knop groot hoofdknop" type="button">Verder: script schrijven →</button>
+        <button id="knop-naar-script" class="knop groot hoofdknop" type="button" data-tekst="knop-naar-script">Verder: script schrijven →</button>
       </div>
     </section>
 
     <!-- ============ SCHERM 2: SCRIPT SCHRIJVEN ============ -->
     <section id="scherm-script" class="scherm" aria-labelledby="kop-script" hidden>
-      <h1 id="kop-script" tabindex="-1">Schrijf jullie script</h1>
+      <h1 id="kop-script" tabindex="-1" data-tekst="script-kop">Schrijf jullie script</h1>
 
       <div class="script-raster">
         <div class="kaart uitleg">
-          <h2>Zo schrijf je het</h2>
-          <p>Zet op <strong>elke regel</strong> eerst <strong>wie</strong> er praat,
+          <h2 data-tekst="uitleg-kop">Zo schrijf je het</h2>
+          <p data-tekst="uitleg-tekst">Zet op <strong>elke regel</strong> eerst <strong>wie</strong> er praat,
             dan een <strong>dubbele punt (:)</strong>, en dan <strong>wat</strong> diegene zegt.</p>
-          <p class="voorbeeld-kop">Voorbeeld:</p>
-          <pre class="voorbeeld">Sanne: Welkom bij onze podcast over Japan!
+          <p class="voorbeeld-kop" data-tekst="voorbeeld-kop">Voorbeeld:</p>
+          <pre class="voorbeeld" data-tekst="voorbeeld-script">Sanne: Welkom bij onze podcast over Japan!
 Daan: Vandaag vertellen we over sushi en tempels.
 Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
-          <p>Elke spreker krijgt straks een eigen kleur op het scherm.</p>
+          <p data-tekst="uitleg-kleur">Elke spreker krijgt straks een eigen kleur op het scherm.</p>
         </div>
 
         <div class="schrijfvak">
-          <label for="script-invoer" class="schrijfvak-label">Jullie script</label>
+          <label for="script-invoer" class="schrijfvak-label" data-tekst="script-label">Jullie script</label>
           <textarea id="script-invoer" spellcheck="true" lang="nl"
                     aria-describedby="script-info"
-                    placeholder="Naam: wat diegene zegt…"></textarea>
+                    placeholder="Naam: wat diegene zegt…" data-tekst="script-voorbeeld" data-tekst-attr="placeholder"></textarea>
 
           <div id="script-info" class="script-info">
             <span id="woorden-teller">0 woorden</span>
@@ -129,10 +129,10 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       </div>
 
       <div class="knoppenrij">
-        <button id="knop-terug-start" class="knop" type="button">← Terug</button>
-        <button id="knop-script-wissen" class="knop klein" type="button">Script wissen</button>
+        <button id="knop-terug-start" data-tekst="knop-terug-start" class="knop" type="button">← Terug</button>
+        <button id="knop-script-wissen" data-tekst="knop-script-wissen" class="knop klein" type="button">Script wissen</button>
         <span class="vuller"></span>
-        <button id="knop-naar-opnemen" class="knop groot hoofdknop" type="button">Klaar, naar opnemen →</button>
+        <button id="knop-naar-opnemen" data-tekst="knop-naar-opnemen" class="knop groot hoofdknop" type="button">Klaar, naar opnemen →</button>
       </div>
     </section>
 
@@ -142,9 +142,9 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
 
       <div class="bedieningsbalk">
         <div class="opnameknoppen">
-          <button id="knop-opnemen" class="knop groot opnemen" type="button">● Opnemen</button>
+          <button id="knop-opnemen" data-tekst="knop-opnemen" class="knop groot opnemen" type="button">● Opnemen</button>
           <button id="knop-pauze" class="knop groot" type="button" disabled>⏸ Pauze</button>
-          <button id="knop-stop" class="knop groot stopknop" type="button" disabled>■ Stop</button>
+          <button id="knop-stop" data-tekst="knop-stop" class="knop groot stopknop" type="button" disabled>■ Stop</button>
         </div>
 
         <div class="timer-blok">
@@ -155,7 +155,7 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         <div class="status-blok">
           <div id="opname-status" class="opname-status" role="status">Klaar om op te nemen</div>
           <div class="meter-rij">
-            <span class="meter-label">Microfoon</span>
+            <span class="meter-label" data-tekst="meter-label">Microfoon</span>
             <div class="meter" aria-hidden="true"><div id="meter-vulling" class="meter-vulling"></div></div>
           </div>
           <div id="meter-tekst" class="meter-tekst" role="status">Praat even: beweegt de balk?</div>
@@ -163,31 +163,31 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       </div>
 
       <div id="opname-waarschuwing" class="melding waarschuwing" role="alert" hidden></div>
-      <div id="stilte-melding" class="melding waarschuwing" role="alert" hidden>
+      <div id="stilte-melding" class="melding waarschuwing" role="alert" hidden data-tekst="stilte-melding">
         🔇 We horen bijna niets. Praten jullie hard genoeg en dicht bij de Chromebook?
         Beweegt de groene balk niet? Vraag dan de meester.
       </div>
 
       <div id="mic-fout" class="melding fout" role="alert" hidden>
         <p id="mic-fout-tekst"></p>
-        <button id="knop-mic-opnieuw" class="knop" type="button">Probeer het opnieuw</button>
+        <button id="knop-mic-opnieuw" data-tekst="knop-mic-opnieuw" class="knop" type="button">Probeer het opnieuw</button>
       </div>
 
       <div class="autocue-instellingen">
-        <span class="instelling-label" id="label-letters">Letters:</span>
-        <button id="knop-kleiner" class="knop" type="button" aria-describedby="label-letters">A− kleiner</button>
-        <button id="knop-groter" class="knop" type="button" aria-describedby="label-letters">A+ groter</button>
+        <span class="instelling-label" id="label-letters" data-tekst="label-letters">Letters:</span>
+        <button id="knop-kleiner" data-tekst="knop-kleiner" class="knop" type="button" aria-describedby="label-letters">A− kleiner</button>
+        <button id="knop-groter" data-tekst="knop-groter" class="knop" type="button" aria-describedby="label-letters">A+ groter</button>
 
         <label class="vinkje">
           <input id="autoscroll-aan" type="checkbox">
-          Automatisch scrollen
+          <span data-tekst="autoscroll-label">Automatisch scrollen</span>
         </label>
-        <label for="scroll-snelheid" class="instelling-label">Snelheid:</label>
+        <label for="scroll-snelheid" class="instelling-label" data-tekst="snelheid-label">Snelheid:</label>
         <input id="scroll-snelheid" type="range" min="1" max="10" step="1" value="3" disabled>
-        <span id="scroll-uitleg" class="scroll-uitleg">(alleen tijdens het opnemen)</span>
+        <span id="scroll-uitleg" class="scroll-uitleg" data-tekst="scroll-uitleg">(alleen tijdens het opnemen)</span>
 
         <span class="vuller"></span>
-        <button id="knop-terug-script" class="knop" type="button">← Script aanpassen</button>
+        <button id="knop-terug-script" data-tekst="knop-terug-script" class="knop" type="button">← Script aanpassen</button>
       </div>
 
       <div id="autocue" class="autocue" tabindex="0" role="region" aria-label="Jullie script om voor te lezen"></div>
@@ -195,7 +195,7 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
 
     <!-- ============ SCHERM 4: TERUGLUISTEREN ============ -->
     <section id="scherm-luisteren" class="scherm" aria-labelledby="kop-luisteren" hidden>
-      <h1 id="kop-luisteren" tabindex="-1">Luister jullie podcast terug</h1>
+      <h1 id="kop-luisteren" tabindex="-1" data-tekst="luister-kop">Luister jullie podcast terug</h1>
 
       <div id="luister-melding" class="melding info" role="status" hidden></div>
 
@@ -203,20 +203,20 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         <p class="luister-info"><strong id="luister-titel"></strong><br>
           <span id="luister-groep"></span> · Duur: <span id="luister-duur"></span></p>
         <audio id="speler" controls preload="metadata"></audio>
-        <p class="tip">Tip: luister even of alles goed te horen is. Tevreden? Lever het dan in!</p>
+        <p class="tip" data-tekst="luister-tip">Tip: luister even of alles goed te horen is. Tevreden? Lever het dan in!</p>
       </div>
 
       <div class="knoppenrij">
-        <button id="knop-opnieuw" class="knop groot" type="button">↺ Opnieuw opnemen</button>
+        <button id="knop-opnieuw" data-tekst="knop-opnieuw" class="knop groot" type="button">↺ Opnieuw opnemen</button>
         <span class="vuller"></span>
-        <button id="knop-inleveren" class="knop groot hoofdknop" type="button">✓ Inleveren bij meester</button>
+        <button id="knop-inleveren" data-tekst="knop-inleveren" class="knop groot hoofdknop" type="button">✓ Inleveren bij meester</button>
       </div>
 
       <p class="kleine-downloads">
-        Voor de zekerheid:
-        <a id="klein-download-audio" class="kleine-link" href="#" download>opname downloaden</a>
+        <span data-tekst="downloads-zekerheid">Voor de zekerheid:</span>
+        <a id="klein-download-audio" data-tekst="klein-download-audio" class="kleine-link" href="#" download>opname downloaden</a>
         ·
-        <a id="klein-download-script" class="kleine-link" href="#" download>script downloaden</a>
+        <a id="klein-download-script" data-tekst="klein-download-script" class="kleine-link" href="#" download>script downloaden</a>
       </p>
     </section>
 
@@ -228,8 +228,8 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         niets opgeslagen en er gaat geen mail weg. Doe dit op een Chromebook van school,
         met een leerlingaccount, op het schoolnetwerk.</p>
       <div class="knoppenrij">
-        <button id="knop-controle-start" class="knop groot hoofdknop" type="button">Start de controle</button>
-        <button id="knop-controle-microfoon" class="knop groot" type="button">Test de microfoon (5 seconden)</button>
+        <button id="knop-controle-start" data-tekst="knop-controle-start" class="knop groot hoofdknop" type="button">Start de controle</button>
+        <button id="knop-controle-microfoon" data-tekst="knop-controle-microfoon" class="knop groot" type="button">Test de microfoon (5 seconden)</button>
         <span class="vuller"></span>
         <a class="knop" href="#">← Naar de Podcaststudio</a>
       </div>
@@ -245,8 +245,8 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
       <!-- 5a: bezig -->
       <div id="inleveren-bezig" class="kaart midden">
         <div class="draaier" aria-hidden="true"></div>
-        <p class="groot-tekst">Bezig met inleveren…</p>
-        <p>Klap de Chromebook niet dicht en sluit deze pagina niet. Dit kan een minuutje duren.</p>
+        <p class="groot-tekst" data-tekst="bezig-kop">Bezig met inleveren…</p>
+        <p data-tekst="bezig-uitleg">Klap de Chromebook niet dicht en sluit deze pagina niet. Dit kan een minuutje duren.</p>
       </div>
 
       <!-- 5b: gelukt -->
@@ -255,7 +255,7 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         <p class="groot-tekst" id="gelukt-kop">Gelukt! Jullie podcast is ingeleverd.</p>
         <p id="gelukt-details"></p>
         <p id="gelukt-controle" class="gecontroleerd" hidden></p>
-        <p>Goed gedaan! 🎉</p>
+        <p data-tekst="gelukt-afsluiting">Goed gedaan! 🎉</p>
       </div>
 
       <!-- 5c: mislukt (of inleveren via internet staat uit) -->
@@ -264,57 +264,57 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
         <p id="mislukt-uitleg"><strong>Geen paniek: jullie werk is niet weg!</strong>
           Download allebei de bestanden hieronder en vraag de meester wat je ermee moet doen.</p>
         <div class="knoppenrij download-knoppen">
-          <a id="download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
-          <a id="download-script" class="knop groot hoofdknop" href="#" download>⬇ Download het script</a>
+          <a id="download-audio" data-tekst="download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
+          <a id="download-script" data-tekst="download-script" class="knop groot hoofdknop" href="#" download>⬇ Download het script</a>
         </div>
         <p id="mislukt-gedownload" class="goed" role="status" hidden></p>
         <div class="knoppenrij">
-          <button id="knop-naar-gmail" class="knop groot" type="button" hidden>✉ Verstuur het met Gmail</button>
-          <button id="knop-opnieuw-inleveren" class="knop" type="button">↻ Probeer nog een keer in te leveren</button>
-          <button id="knop-terug-luisteren" class="knop" type="button">← Terug naar luisteren</button>
+          <button id="knop-naar-gmail" data-tekst="knop-naar-gmail" class="knop groot" type="button" hidden>✉ Verstuur het met Gmail</button>
+          <button id="knop-opnieuw-inleveren" data-tekst="knop-opnieuw-inleveren" class="knop" type="button">↻ Probeer nog een keer in te leveren</button>
+          <button id="knop-terug-luisteren" data-tekst="knop-terug-luisteren" class="knop" type="button">← Terug naar luisteren</button>
         </div>
         <p class="voor-meester">Voor de meester: <span id="mislukt-technisch"></span></p>
       </div>
 
       <!-- 5d: versturen met Gmail (in drie stappen) -->
       <div id="inleveren-gmail" class="kaart gmail-route" hidden>
-        <p class="groot-tekst">Versturen met Gmail</p>
+        <p class="groot-tekst" data-tekst="gmail-kop">Versturen met Gmail</p>
         <p id="gmail-intro">Zo komt jullie podcast bij de meester. Doe de stappen één voor één.</p>
         <ol class="gmail-stappen">
           <li class="gmail-stap" id="gmail-stap-1">
-            <h2><span class="stapnummer" aria-hidden="true">1</span> Download jullie opname en script</h2>
+            <h2><span class="stapnummer" aria-hidden="true">1</span> <span data-tekst="gmail-stap-1">Download jullie opname en script</span></h2>
             <div class="knoppenrij">
-              <a id="gmail-download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
-              <a id="gmail-download-script" class="knop groot" href="#" download>⬇ Download het script</a>
+              <a id="gmail-download-audio" data-tekst="gmail-download-audio" class="knop groot hoofdknop" href="#" download>⬇ Download de opname</a>
+              <a id="gmail-download-script" data-tekst="gmail-download-script" class="knop groot" href="#" download>⬇ Download het script</a>
             </div>
             <p id="gmail-gedownload" class="goed" role="status" hidden></p>
           </li>
           <li class="gmail-stap" id="gmail-stap-2">
-            <h2><span class="stapnummer" aria-hidden="true">2</span> Open de mail in Gmail</h2>
-            <p>De mail staat al klaar, met de adressen van de meester erin.</p>
+            <h2><span class="stapnummer" aria-hidden="true">2</span> <span data-tekst="gmail-stap-2">Open de mail in Gmail</span></h2>
+            <p data-tekst="gmail-stap-2-uitleg">De mail staat al klaar, met de adressen van de meester erin.</p>
             <div class="knoppenrij">
-              <a id="gmail-openen" class="knop groot hoofdknop uit" target="_blank" rel="noopener noreferrer">✉ Open Gmail</a>
-              <span id="gmail-eerst" class="tip">Download eerst de opname (stap 1).</span>
+              <a id="gmail-openen" data-tekst="gmail-openen" class="knop groot hoofdknop uit" target="_blank" rel="noopener noreferrer">✉ Open Gmail</a>
+              <span id="gmail-eerst" data-tekst="gmail-eerst" class="tip">Download eerst de opname (stap 1).</span>
             </div>
             <p class="tip">Naar: <span id="gmail-naar"></span></p>
           </li>
           <li class="gmail-stap" id="gmail-stap-3">
-            <h2><span class="stapnummer" aria-hidden="true">3</span> Doe de bestanden erbij en verstuur</h2>
+            <h2><span class="stapnummer" aria-hidden="true">3</span> <span data-tekst="gmail-stap-3">Doe de bestanden erbij en verstuur</span></h2>
             <ol class="gmail-uitleg">
-              <li>Klik in Gmail onderaan op de <strong>paperclip 📎</strong> (Bijlagen toevoegen).</li>
-              <li>Klik links op <strong>Downloads</strong>.</li>
+              <li data-tekst="gmail-uitleg-1">Klik in Gmail onderaan op de <strong>paperclip 📎</strong> (Bijlagen toevoegen).</li>
+              <li data-tekst="gmail-uitleg-2">Klik links op <strong>Downloads</strong>.</li>
               <li>Klik op de opname: <strong id="gmail-bestand-audio"></strong>.<br>
                 Houd <strong>Ctrl</strong> ingedrukt en klik ook op het script: <strong id="gmail-bestand-script"></strong>.
                 Klik dan op <strong>Openen</strong>.</li>
-              <li>Wacht tot de bestanden helemaal geladen zijn. Klik dan op <strong>Verzenden</strong>.</li>
+              <li data-tekst="gmail-uitleg-4">Wacht tot de bestanden helemaal geladen zijn. Klik dan op <strong>Verzenden</strong>.</li>
             </ol>
-            <button id="gmail-klaar" class="knop groot" type="button">✓ We hebben de mail verstuurd</button>
+            <button id="gmail-klaar" data-tekst="gmail-klaar" class="knop groot" type="button">✓ We hebben de mail verstuurd</button>
           </li>
         </ol>
       </div>
 
       <div class="knoppenrij rechts">
-        <button id="knop-naar-begin" class="knop" type="button" hidden>Terug naar het begin</button>
+        <button id="knop-naar-begin" data-tekst="knop-naar-begin" class="knop" type="button" hidden>Terug naar het begin</button>
       </div>
     </section>
   </main>
@@ -330,13 +330,14 @@ Sanne: Wist je dat Japan uit meer dan 14.000 eilanden bestaat?</pre>
     <h2 id="bevestig-titel"></h2>
     <p id="bevestig-tekst"></p>
     <div class="knoppenrij">
-      <button id="bevestig-nee" class="knop groot" type="button" autofocus>Nee, terug</button>
+      <button id="bevestig-nee" data-tekst="bevestig-nee" class="knop groot" type="button" autofocus>Nee, terug</button>
       <button id="bevestig-ja" class="knop groot gevaar" type="button">Ja</button>
     </div>
   </dialog>
 
   <!-- Eerst de instellingen, dan de app zelf. -->
   <script src="config.js"></script>
+  <script src="teksten.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

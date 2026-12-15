@@ -78,5 +78,27 @@ const CONFIG = {
 
   // Hoe lang (in seconden) we wachten op Apps Script voordat we het
   // inleveren als mislukt beschouwen.
-  UPLOAD_TIMEOUT_SECONDEN: 180
+  UPLOAD_TIMEOUT_SECONDEN: 180,
+
+  // Hoe de kinderen de leerkracht noemen in meldingen ("Vraag de meester").
+  LEERKRACHT_AANSPREEKVORM: "de meester",
+
+  // Autocue: standaard lettergrootte (20 t/m 80), scrollsnelheid (1 t/m 10)
+  // en of automatisch scrollen standaard aan staat (true of false).
+  LETTERGROOTTE: 36,
+  SCROLLSNELHEID: 3,
+  AUTOSCROLL_AAN: false,
+
+  // Kleuren (als #rrggbb). Sprekers: de kleuren van de sprekers in de autocue,
+  // in de volgorde waarin ze voor het eerst praten.
+  KLEUREN: {
+    hoofdkleur: "#4b2fd0",
+    achtergrond: "#f4f2fb",
+    autocue: "#14161f",
+    sprekers: ["#ffd966", "#7fd8ff", "#ffa3cf", "#9feb9f", "#ffbd80", "#cdbfff"]
+  },
+
+  // Eigen teksten op de schermen. Leeg = de standaardtekst.
+  // Gemakkelijker: pas teksten aan in het bedieningspaneel (beheer.html).
+  TEKSTEN: {}
 };

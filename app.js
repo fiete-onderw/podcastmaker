@@ -125,6 +125,25 @@ function wacht(ms) {
   return new Promise((klaar) => setTimeout(klaar, ms));
 }
 
+/** Een instelling uit config.js, of de standaardwaarde als die er niet staat. */
+function instelling(naam, standaard) {
+  if (typeof CONFIG === "undefined") return standaard;
+  const waarde = CONFIG[naam];
+  return waarde === undefined || waarde === null || waarde === "" ? standaard : waarde;
+}
+
+/** Een tekst: eerst een eigen versie uit config.js (TEKSTEN), anders de standaard uit teksten.js. */
+function t(sleutel) {
+  const eigen = typeof CONFIG !== "undefined" && CONFIG.TEKSTEN && CONFIG.TEKSTEN[sleutel];
+  if (typeof eigen === "string" && eigen.trim() !== "") return eigen;
+  return (typeof STANDAARD_TEKSTEN !== "undefined" && STANDAARD_TEKSTEN[sleutel]) || "";
+}
+
+/** Hoe de kinderen de leerkracht noemen in meldingen, bijvoorbeeld "de meester". */
+function aanspreek() {
+  return instelling("LEERKRACHT_AANSPREEKVORM", "de meester");
+}
+
 
 // =====================================================================
 // 2. DE TOESTAND – alles wat de app onthoudt terwijl hij draait
@@ -593,21 +612,21 @@ function uitlegBijMicrofoonFout(fout) {
   if (naam === "NotAllowedError" || naam === "SecurityError" || naam === "PermissionDeniedError") {
     return "De Chromebook mag de microfoon niet gebruiken. Klik bovenaan in de adresbalk op het " +
       "slotje of op het microfoon-icoon en kies bij Microfoon voor \"Toestaan\". Laad daarna de " +
-      "pagina opnieuw. Lukt het niet? Vraag de meester om hulp.";
+      "pagina opnieuw. Lukt het niet? Vraag " + aanspreek() + " om hulp.";
   }
   if (naam === "NotFoundError" || naam === "DevicesNotFoundError" || naam === "OverconstrainedError") {
     return "We kunnen geen microfoon vinden. Zit er een koptelefoon in? Haal hem eruit of " +
-      "doe hem er goed in en klik dan op \"Probeer het opnieuw\". Lukt het niet? Vraag de meester.";
+      "doe hem er goed in en klik dan op \"Probeer het opnieuw\". Lukt het niet? Vraag " + aanspreek() + ".";
   }
   if (naam === "NotSupportedError" || naam === "TypeError") {
     return "Deze browser kan hier niet opnemen. Gebruik Google Chrome op de Chromebook en open " +
-      "de Podcaststudio via de link van de meester (die begint met https://).";
+      "de Podcaststudio via de link van " + aanspreek() + " (die begint met https://).";
   }
   if (naam === "NotReadableError" || naam === "TrackStartError" || naam === "AbortError") {
     return "De microfoon doet het nu niet. Misschien gebruikt een ander programma hem " +
       "(bijvoorbeeld Google Meet). Sluit dat programma en klik op \"Probeer het opnieuw\".";
   }
-  return "Er ging iets mis met de microfoon. Klik op \"Probeer het opnieuw\" of vraag de meester om hulp.";
+  return "Er ging iets mis met de microfoon. Klik op \"Probeer het opnieuw\" of vraag " + aanspreek() + " om hulp.";
 }
 
 function toonMicrofoonFout(tekst) {
@@ -640,7 +659,7 @@ async function zetMicrofoonAan() {
 
   if (!browserKanOpnemen()) {
     toonMicrofoonFout("Deze browser kan helaas niet opnemen. Gebruik Google Chrome op de " +
-      "Chromebook en open de Podcaststudio via de link van de meester.");
+      "Chromebook en open de Podcaststudio via de link van " + aanspreek() + ".");
     zetKnoppen();
     return false;
   }
@@ -949,7 +968,7 @@ function verwerkOpname() {
   if (blob.size === 0) {
     Reserve.verwijder(toestand.opnameId);
     toestand.opnameId = null;
-    toonMicrofoonFout("Er is niets opgenomen. Probeer het nog een keer. Lukt het niet? Vraag de meester.");
+    toonMicrofoonFout("Er is niets opgenomen. Probeer het nog een keer. Lukt het niet? Vraag " + aanspreek() + ".");
     zetKnoppen();
     return;
   }
@@ -1559,7 +1578,7 @@ async function leverIn() {
 function toonGelukt(uitkomst) {
   toestand.ingeleverd = true;
   $("kop-inleveren").textContent = "Ingeleverd!";
-  $("gelukt-kop").textContent = "Gelukt! Jullie podcast is ingeleverd.";
+  $("gelukt-kop").textContent = t("gelukt-kop");
   $("inleveren-gmail").hidden = true;
   $("inleveren-bezig").hidden = true;
   $("inleveren-mislukt").hidden = true;
@@ -1567,7 +1586,7 @@ function toonGelukt(uitkomst) {
   let details = "\"" + toestand.titel + "\" van " + toestand.groep + " (" +
     alsDuurTekst(toestand.duurSeconden) + ") is nu bij " + CONFIG.LEERKRACHTEN + ".";
   if (uitkomst && uitkomst.mailVerstuurd === false) {
-    details += " (Voor de meester: het bestand staat in Drive, maar de e-mail kon niet worden verstuurd.)";
+    details += " (Voor " + aanspreek() + ": het bestand staat in Drive, maar de e-mail kon niet worden verstuurd.)";
   }
   $("gelukt-details").textContent = details;
 
@@ -1603,7 +1622,7 @@ function toonMislukt(fout) {
     $("kop-inleveren").textContent = "Inleveren met downloaden";
     $("mislukt-kop").textContent = "Inleveren gaat vandaag met downloaden.";
     $("mislukt-uitleg").textContent = "Download allebei de bestanden hieronder en lever ze in " +
-      "zoals de meester het heeft uitgelegd.";
+      "zoals " + aanspreek() + " het heeft uitgelegd.";
     $("knop-opnieuw-inleveren").hidden = true;
     $("mislukt-technisch").textContent = "APPS_SCRIPT_URL in config.js is leeg.";
   } else {
@@ -1613,7 +1632,7 @@ function toonMislukt(fout) {
     const sterk = document.createElement("strong");
     sterk.textContent = "Geen paniek: jullie werk is niet weg! ";
     $("mislukt-uitleg").append(sterk, document.createTextNode(
-      "Download allebei de bestanden hieronder en vertel de meester dat het inleveren niet lukte."));
+      "Download allebei de bestanden hieronder en vertel " + aanspreek() + " dat het inleveren niet lukte."));
     $("knop-opnieuw-inleveren").hidden = false;
     $("mislukt-technisch").textContent = (fout && (fout.voorMeester || fout.message)) || "onbekende fout";
   }
@@ -1668,9 +1687,9 @@ function gmailTekst(metScript) {
     day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
   });
   const regels = [
-    "Hallo meester,",
+    t("mail-aanhef"),
     "",
-    "Hier is onze podcast!",
+    t("mail-intro"),
     "",
     "Groep: " + toestand.groep,
     "Titel: " + toestand.titel,
@@ -1681,7 +1700,7 @@ function gmailTekst(metScript) {
     "- de opname: " + basis + "." + toestand.extensie,
     "- het script: " + basis + ".txt",
     "",
-    "Groetjes van " + toestand.groep,
+    t("mail-groet") + " " + toestand.groep,
     ""
   ];
   if (metScript) {
@@ -1697,7 +1716,7 @@ function gmailTekst(metScript) {
 function gmailLink() {
   const maak = (tekst) => "https://mail.google.com/mail/?view=cm&fs=1" +
     "&to=" + encodeURIComponent(gmailOntvangers().join(",")) +
-    "&su=" + encodeURIComponent("Podcast ingeleverd: " + toestand.groep + " – " + toestand.titel) +
+    "&su=" + encodeURIComponent(t("mail-onderwerp") + " " + toestand.groep + " – " + toestand.titel) +
     "&body=" + encodeURIComponent(tekst);
   const metScript = maak(gmailTekst(true));
   return metScript.length <= GMAIL_MAX_LINK_LENGTE ? metScript : maak(gmailTekst(false));
@@ -1735,9 +1754,7 @@ function toonGmailRoute(reden) {
   $("gmail-bestand-audio").textContent = basis + "." + toestand.extensie;
   $("gmail-bestand-script").textContent = basis + ".txt";
   $("gmail-naar").textContent = gmailOntvangers().join(", ");
-  $("gmail-intro").textContent = reden === "reserve"
-    ? "Geen zorgen: zo komt jullie podcast toch bij de meester. Doe de stappen één voor één."
-    : "Zo komt jullie podcast bij de meester. Doe de stappen één voor één.";
+  $("gmail-intro").textContent = reden === "reserve" ? t("gmail-intro-reserve") : t("gmail-intro");
   $("kop-inleveren").textContent = "Inleveren met Gmail";
   werkGmailKnopBij();
   $("knop-naar-begin").hidden = false;
@@ -1758,7 +1775,7 @@ async function gmailVerstuurd() {
   $("inleveren-mislukt").hidden = true;
   $("inleveren-gelukt").hidden = false;
   $("kop-inleveren").textContent = "Verstuurd!";
-  $("gelukt-kop").textContent = "Goed gedaan! Jullie mail is verstuurd.";
+  $("gelukt-kop").textContent = t("gmail-gelukt-kop");
   $("gelukt-details").textContent = "\"" + toestand.titel + "\" van " + toestand.groep +
     " gaat naar " + CONFIG.LEERKRACHTEN + ". Kijk voor de zekerheid in Gmail bij Verzonden: " +
     "daar moet jullie mail staan, met de opname erbij.";
@@ -2259,20 +2276,101 @@ function koppelKnoppen() {
   });
 }
 
+// ---------- Instellingen uit het bedieningspaneel toepassen ----------
+
+/**
+ * Voorbeeldstand: het bedieningspaneel opent de site met "?concept" erachter.
+ * Dan gebruiken we de (nog niet opgeslagen) wijzigingen uit dit apparaat.
+ */
+function laadConcept() {
+  if (!new URLSearchParams(location.search).has("concept")) return false;
+  try {
+    const concept = JSON.parse(leesOpslag("podcaststudio:concept"));
+    if (!concept || typeof concept !== "object") return false;
+    Object.assign(CONFIG, concept);
+    return true;
+  } catch (fout) {
+    return false;
+  }
+}
+
+/** Zet alle eigen teksten uit config.js (TEKSTEN) op de pagina. */
+function pasTekstenToe() {
+  const eigen = CONFIG.TEKSTEN || {};
+  document.querySelectorAll("[data-tekst]").forEach((element) => {
+    const tekst = eigen[element.dataset.tekst];
+    if (typeof tekst !== "string" || tekst.trim() === "") return; // geen eigen tekst: standaard laten staan
+    if (element.dataset.tekstAttr) {
+      element.setAttribute(element.dataset.tekstAttr, tekst);
+    } else {
+      element.textContent = tekst;
+    }
+  });
+  document.title = t("sitenaam") || document.querySelector('[data-tekst="sitenaam"]').textContent;
+}
+
+/** Een iets donkerdere versie van een kleur (voor als je met de muis over een knop gaat). */
+function donkerder(hex, factor) {
+  const getal = parseInt(hex.slice(1), 16);
+  const kanaal = (schuif) => Math.round(((getal >> schuif) & 255) * factor);
+  return "#" + [16, 8, 0].map((schuif) => kanaal(schuif).toString(16).padStart(2, "0")).join("");
+}
+
+/** Zet de kleuren uit config.js (KLEUREN) in de CSS-variabelen. */
+function pasKleurenToe() {
+  const kleuren = CONFIG.KLEUREN || {};
+  const isKleur = (k) => typeof k === "string" && /^#[0-9a-f]{6}$/i.test(k);
+  const wortel = document.documentElement.style;
+  if (isKleur(kleuren.hoofdkleur)) {
+    wortel.setProperty("--hoofdkleur", kleuren.hoofdkleur);
+    wortel.setProperty("--hoofdkleur-donker", donkerder(kleuren.hoofdkleur, 0.75));
+    const thema = document.querySelector('meta[name="theme-color"]');
+    if (thema) thema.setAttribute("content", kleuren.hoofdkleur);
+  }
+  if (isKleur(kleuren.achtergrond)) wortel.setProperty("--achtergrond", kleuren.achtergrond);
+  if (isKleur(kleuren.autocue)) wortel.setProperty("--autocue-achtergrond", kleuren.autocue);
+  if (Array.isArray(kleuren.sprekers)) {
+    kleuren.sprekers.slice(0, AANTAL_SPREKERKLEUREN).forEach((kleur, i) => {
+      if (isKleur(kleur)) wortel.setProperty("--spreker-" + i, kleur);
+    });
+  }
+}
+
 function start() {
+  const isConcept = laadConcept();
   const problemen = controleerConfig();
   if (problemen.length > 0) {
     const melding = $("melding-browser");
-    melding.textContent = "De Podcaststudio is nog niet goed ingesteld. Vraag de meester om hulp. " +
-      "(Voor de meester: " + problemen.join(" ") + ")";
+    melding.textContent = "De Podcaststudio is nog niet goed ingesteld. Vraag " + aanspreek() + " om hulp. " +
+      "(Voor " + aanspreek() + ": " + problemen.join(" ") + ")";
     melding.hidden = false;
     if (typeof CONFIG === "undefined") return;
   }
 
+  pasTekstenToe();
+  pasKleurenToe();
   vulGroepenlijst();
   koppelKnoppen();
 
-  // Bewaarde instellingen terugzetten.
+  if (isConcept) {
+    const melding = document.createElement("div");
+    melding.className = "melding info concept-melding";
+    melding.setAttribute("role", "status");
+    melding.textContent = "Voorbeeld uit het bedieningspaneel: je ziet de wijzigingen die nog niet zijn " +
+      "opgeslagen. Alleen op deze computer. Inleveren werkt wel echt.";
+    $("hoofd").prepend(melding);
+  }
+
+  // Standaardinstellingen voor de autocue uit config.js.
+  const standaardGrootte = Number(instelling("LETTERGROOTTE", LETTER.standaard));
+  if (standaardGrootte >= LETTER.min && standaardGrootte <= LETTER.max) LETTER.standaard = standaardGrootte;
+  toestand.lettergrootte = LETTER.standaard;
+  const standaardSnelheid = Number(instelling("SCROLLSNELHEID", 3));
+  if (standaardSnelheid >= 1 && standaardSnelheid <= 10) $("scroll-snelheid").value = String(standaardSnelheid);
+  $("autoscroll-aan").checked = instelling("AUTOSCROLL_AAN", false) === true;
+  $("scroll-snelheid").disabled = !$("autoscroll-aan").checked;
+
+  // Bewaarde keuzes van deze Chromebook terugzetten (die gaan voor).
   const grootte = Number(leesOpslag(OPSLAG.lettergrootte));
   if (grootte) toestand.lettergrootte = grootte;
   const snelheid = Number(leesOpslag(OPSLAG.scrollSnelheid));
@@ -2288,7 +2386,7 @@ function start() {
   if (!browserKanOpnemen()) {
     const melding = $("melding-browser");
     melding.textContent = "Let op: deze browser kan niet opnemen. Jullie kunnen wel je script " +
-      "schrijven. Gebruik Google Chrome op de Chromebook om op te nemen, of vraag de meester.";
+      "schrijven. Gebruik Google Chrome op de Chromebook om op te nemen, of vraag " + aanspreek() + ".";
     melding.hidden = false;
   }
 

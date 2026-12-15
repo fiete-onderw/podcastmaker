@@ -19,6 +19,13 @@
   --rand: #d8d4ea;
   --focus: #ffbf00;             /* goed zichtbare focusrand */
   --autocue-achtergrond: #14161f;
+  /* Sprekerkleuren in de autocue (contrast > 9:1 op de donkere achtergrond) */
+  --spreker-0: #ffd966; /* geel */
+  --spreker-1: #7fd8ff; /* lichtblauw */
+  --spreker-2: #ffa3cf; /* roze */
+  --spreker-3: #9feb9f; /* lichtgroen */
+  --spreker-4: #ffbd80; /* oranje */
+  --spreker-5: #cdbfff; /* lila */
   --cue-grootte: 36px;
   --hoek: 14px;
 }
@@ -300,12 +307,14 @@ textarea {
 }
 
 /* ---------- Kleuren per spreker (op donkere achtergrond, contrast > 9:1) ---------- */
-.spreker-0 { color: #ffd966; --sprekerkleur: #ffd966; } /* geel */
-.spreker-1 { color: #7fd8ff; --sprekerkleur: #7fd8ff; } /* lichtblauw */
-.spreker-2 { color: #ffa3cf; --sprekerkleur: #ffa3cf; } /* roze */
-.spreker-3 { color: #9feb9f; --sprekerkleur: #9feb9f; } /* lichtgroen */
-.spreker-4 { color: #ffbd80; --sprekerkleur: #ffbd80; } /* oranje */
-.spreker-5 { color: #cdbfff; --sprekerkleur: #cdbfff; } /* lila */
+/* De kleuren zelf staan bovenaan bij :root (--spreker-0 t/m --spreker-5),
+   zodat het bedieningspaneel ze kan veranderen. */
+.spreker-0 { color: var(--spreker-0); --sprekerkleur: var(--spreker-0); }
+.spreker-1 { color: var(--spreker-1); --sprekerkleur: var(--spreker-1); }
+.spreker-2 { color: var(--spreker-2); --sprekerkleur: var(--spreker-2); }
+.spreker-3 { color: var(--spreker-3); --sprekerkleur: var(--spreker-3); }
+.spreker-4 { color: var(--spreker-4); --sprekerkleur: var(--spreker-4); }
+.spreker-5 { color: var(--spreker-5); --sprekerkleur: var(--spreker-5); }
 
 /* ---------- Scherm 3: Opnemen ---------- */
 /* Op het opnamescherm is alles compacter, zodat het script veel ruimte krijgt. */
@@ -612,4 +621,81 @@ dialog p { font-size: 1.15rem; }
 /* ---------- Minder beweging als de gebruiker dat wil ---------- */
 @media (prefers-reduced-motion: reduce) {
   .draaier { animation-duration: 3s; }
+}
+
+/* =====================================================================
+   BEDIENINGSPANEEL (beheer.html)
+   ===================================================================== */
+body.beheer main { max-width: 1100px; padding-bottom: 90px; }
+.beheer-kopnav { display: flex; gap: 18px; margin-left: auto; }
+.beheer-kopnav a { color: #fff; font-weight: 700; }
+.beheer-uitleg ol { margin: 0 0 8px; padding-left: 1.3em; }
+.beheer-uitleg li { margin-bottom: 4px; }
+.beheer-inhoud ul {
+  columns: 3 220px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+.beheer-inhoud a { color: var(--hoofdkleur-donker); font-weight: 600; }
+.beheer-sectie { scroll-margin-top: 12px; }
+.beheer-sectie h3 { margin: 22px 0 8px; font-size: 1.15rem; }
+.velden-raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px 26px;
+}
+.veld { display: flex; flex-direction: column; gap: 4px; }
+.veld-langetekst, .veld-lijst { grid-column: 1 / -1; }
+.veld > label { font-weight: 700; }
+.veld input[type="text"], .veld input[type="number"], .veld select, .veld textarea {
+  font: inherit;
+  font-size: 1.05rem;
+  padding: 8px 10px;
+  min-height: 46px;
+  border: 2px solid var(--rand);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--tekst);
+  width: 100%;
+}
+.veld textarea { height: auto; min-height: 90px; resize: vertical; line-height: 1.45; }
+.veld-uitleg { margin: 0; font-size: 0.9rem; color: var(--tekst-zacht); }
+.veld-melding { list-style: none; margin: 0; padding: 0; font-size: 0.95rem; font-weight: 700; }
+.veld-melding .fout { color: var(--rood-donker); }
+.veld-melding .letop { color: var(--oranje-tekst); }
+.veld.heeft-fout input, .veld.heeft-fout textarea, .veld.heeft-fout select { border-color: var(--rood); }
+.kleur-rij { display: flex; gap: 10px; align-items: center; }
+.kleur-rij input[type="color"] { width: 64px; height: 46px; padding: 2px; border: 2px solid var(--rand); border-radius: 10px; background: #fff; }
+.kleur-rij .kleur-tekst { width: 130px !important; font-family: ui-monospace, "Roboto Mono", monospace; }
+.standaard-knop { align-self: flex-start; min-height: 34px; font-size: 0.85rem; }
+.wijzigingen-lijst { margin: 0 0 12px; padding-left: 1.2em; }
+.wijzigingen-lijst li { margin-bottom: 4px; word-break: break-word; }
+.github-velden {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 420px);
+  gap: 8px 14px;
+  align-items: center;
+  margin: 10px 0;
+}
+.github-velden input { font: inherit; padding: 8px 10px; border: 2px solid var(--rand); border-radius: 10px; min-height: 44px; }
+.github-velden label { font-weight: 700; }
+.beheer-balk {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 20px;
+  background: var(--tekst);
+  color: #fff;
+  font-weight: 700;
+  z-index: 20;
+}
+.beheer-balk .knop { min-height: 40px; }
+.concept-melding { max-width: 1280px; }
+@media (max-width: 700px) {
+  .github-velden { grid-template-columns: 1fr; }
 }
