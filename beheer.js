@@ -903,7 +903,41 @@ function toonConceptMelding() {
   };
 }
 
+/**
+ * Welke repository hoort bij deze site? Op GitHub Pages staat dat in het
+ * adres: https://<eigenaar>.github.io/<repository>/beheer.html
+ * Zo slaat het paneel van de testsite op in de test-repository, en het
+ * paneel van de echte site in de echte repository.
+ */
+function repositoryVanDezeSite() {
+  const host = location.hostname.toLowerCase();
+  if (!host.endsWith(".github.io")) return null;
+  const eigenaar = host.slice(0, -".github.io".length);
+  const repo = location.pathname.split("/").filter(Boolean)[0];
+  if (!eigenaar || !repo || repo.endsWith(".html")) return null;
+  return { eigenaar, repo };
+}
+
+/** Is dit een testversie? (de repository heeft "test" in de naam) */
+function isTestversie(repo) {
+  return /test/i.test(repo || "");
+}
+
 async function startBeheer() {
+  const site = repositoryVanDezeSite();
+  if (site) {
+    $("gh-eigenaar").value = site.eigenaar;
+    $("gh-repo").value = site.repo;
+  }
+  if (isTestversie($("gh-repo").value)) {
+    document.body.classList.add("testversie");
+    const melding = document.createElement("div");
+    melding.className = "melding waarschuwing testversie-melding";
+    melding.textContent = "TESTVERSIE – wijzigingen hier gaan naar de test-repository \"" + $("gh-repo").value +
+      "\". De echte Podcaststudio van de kinderen verandert niet.";
+    $("hoofd").prepend(melding);
+  }
+
   if (typeof CONFIG === "undefined") {
     $("laad-fout").textContent = "config.js kon niet worden geladen. Staat er een tikfout in? Herstel config.js op GitHub (vorige versie bij History).";
     $("laad-fout").hidden = false;

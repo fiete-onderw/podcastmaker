@@ -1212,6 +1212,34 @@ async function main() {
     await context.close();
   });
 
+  await test("bedieningspaneel herkent de repository uit het adres; testsite toont TESTVERSIE", async () => {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    // Doe alsof de bestanden op GitHub Pages staan (zowel de echte als de testsite).
+    await context.route("https://fiete-onderw.github.io/**", (route) => {
+      const pad = new URL(route.request().url()).pathname.split("/").slice(2).join("/") || "index.html";
+      const bestand = path.join(ROOT, pad);
+      if (!fs.existsSync(bestand)) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({ status: 200, contentType: TYPES[path.extname(bestand)] || "application/octet-stream", body: fs.readFileSync(bestand) });
+    });
+    const pagina = await context.newPage();
+    await pagina.goto("https://fiete-onderw.github.io/podcastmaker-test/beheer.html");
+    await pagina.waitForSelector("#sectie-groepen");
+    assert.strictEqual(await pagina.inputValue("#gh-eigenaar"), "fiete-onderw");
+    assert.strictEqual(await pagina.inputValue("#gh-repo"), "podcastmaker-test");
+    assert.match(await pagina.textContent(".testversie-melding"), /TESTVERSIE/);
+    await pagina.goto("https://fiete-onderw.github.io/podcastmaker-test/");
+    await pagina.waitForSelector(".testversie-melding");
+
+    await pagina.goto("https://fiete-onderw.github.io/podcastmaker/beheer.html");
+    await pagina.waitForSelector("#sectie-groepen");
+    assert.strictEqual(await pagina.inputValue("#gh-repo"), "podcastmaker");
+    assert.strictEqual(await pagina.$(".testversie-melding"), null, "echte site: geen testmelding");
+    await pagina.goto("https://fiete-onderw.github.io/podcastmaker/");
+    await pagina.waitForSelector("#kop-start");
+    assert.strictEqual(await pagina.$(".testversie-melding"), null);
+    await context.close();
+  });
+
   // --- J. Toetsenbord ---
   await test("alles werkt met het toetsenbord en de focus is zichtbaar", async () => {
     const { context, pagina } = await nieuwePagina();

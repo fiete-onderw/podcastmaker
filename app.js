@@ -2352,6 +2352,16 @@ function start() {
   vulGroepenlijst();
   koppelKnoppen();
 
+  // Testversie? (een kopie met "test" in de naam van de repository)
+  const repoNaam = location.hostname.endsWith(".github.io") ? (location.pathname.split("/").filter(Boolean)[0] || "") : "";
+  if (/test/i.test(repoNaam)) {
+    const melding = document.createElement("div");
+    melding.className = "melding waarschuwing testversie-melding";
+    melding.setAttribute("role", "status");
+    melding.textContent = "TESTVERSIE – dit is niet de echte Podcaststudio. Ingeleverde opnames komen wel echt aan.";
+    $("hoofd").prepend(melding);
+  }
+
   if (isConcept) {
     const melding = document.createElement("div");
     melding.className = "melding info concept-melding";

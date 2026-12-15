@@ -699,3 +699,6 @@ body.beheer main { max-width: 1100px; padding-bottom: 90px; }
 @media (max-width: 700px) {
   .github-velden { grid-template-columns: 1fr; }
 }
+
+/* Testversie: duidelijke oranje melding bovenaan */
+.testversie-melding { font-size: 1.1rem; text-align: center; }
