@@ -135,8 +135,34 @@ function instelling(naam, standaard) {
 /** Een tekst: eerst een eigen versie uit config.js (TEKSTEN), anders de standaard uit teksten.js. */
 function t(sleutel) {
   const eigen = typeof CONFIG !== "undefined" && CONFIG.TEKSTEN && CONFIG.TEKSTEN[sleutel];
-  if (typeof eigen === "string" && eigen.trim() !== "") return eigen;
-  return (typeof STANDAARD_TEKSTEN !== "undefined" && STANDAARD_TEKSTEN[sleutel]) || "";
+  if (typeof eigen === "string" && eigen.trim() !== "") return eigen.replace(/\*\*/g, "");
+  return metAanspreekvorm((typeof STANDAARD_TEKSTEN !== "undefined" && STANDAARD_TEKSTEN[sleutel]) || "");
+}
+
+/**
+ * In de standaardteksten staat "meester". Is in config.js een andere
+ * aanspreekvorm gekozen (bijv. "juf Sofie"), dan zetten we die ervoor in de plaats:
+ * "Vraag de meester" → "Vraag juf Sofie", "Hallo meester," → "Hallo juf Sofie,".
+ */
+function metAanspreekvorm(tekst) {
+  const vorm = aanspreek();
+  if (vorm === "de meester") return tekst;
+  const zonderDe = vorm.replace(/^de\s+/i, "");
+  return tekst.replace(/\bde meester\b/g, vorm).replace(/\bmeester\b/g, zonderDe);
+}
+
+/**
+ * Zet tekst in een element. Woorden tussen **twee sterretjes** worden vet.
+ * (We maken zelf de elementen; er komt nooit HTML uit config.js op de pagina.)
+ */
+function zetTekstMetVet(element, tekst) {
+  const delen = tekst.split(/\*\*(.+?)\*\*/s);
+  element.replaceChildren(...delen.map((deel, i) => {
+    if (i % 2 === 0) return document.createTextNode(deel);
+    const vet = document.createElement("strong");
+    vet.textContent = deel;
+    return vet;
+  }));
 }
 
 /** Hoe de kinderen de leerkracht noemen in meldingen, bijvoorbeeld "de meester". */
@@ -2299,11 +2325,20 @@ function pasTekstenToe() {
   const eigen = CONFIG.TEKSTEN || {};
   document.querySelectorAll("[data-tekst]").forEach((element) => {
     const tekst = eigen[element.dataset.tekst];
-    if (typeof tekst !== "string" || tekst.trim() === "") return; // geen eigen tekst: standaard laten staan
+    if (typeof tekst !== "string" || tekst.trim() === "") {
+      // Geen eigen tekst: de standaard laten staan, maar wel met de juiste aanspreekvorm.
+      if (element.dataset.tekstAttr) {
+        element.setAttribute(element.dataset.tekstAttr, metAanspreekvorm(element.getAttribute(element.dataset.tekstAttr) || ""));
+      } else {
+        const loper = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (loper.nextNode()) loper.currentNode.nodeValue = metAanspreekvorm(loper.currentNode.nodeValue);
+      }
+      return;
+    }
     if (element.dataset.tekstAttr) {
-      element.setAttribute(element.dataset.tekstAttr, tekst);
+      element.setAttribute(element.dataset.tekstAttr, tekst.replace(/\*\*/g, ""));
     } else {
-      element.textContent = tekst;
+      zetTekstMetVet(element, tekst);
     }
   });
   document.title = t("sitenaam") || document.querySelector('[data-tekst="sitenaam"]').textContent;
@@ -2351,16 +2386,6 @@ function start() {
   pasKleurenToe();
   vulGroepenlijst();
   koppelKnoppen();
-
-  // Testversie? (een kopie met "test" in de naam van de repository)
-  const repoNaam = location.hostname.endsWith(".github.io") ? (location.pathname.split("/").filter(Boolean)[0] || "") : "";
-  if (/test/i.test(repoNaam)) {
-    const melding = document.createElement("div");
-    melding.className = "melding waarschuwing testversie-melding";
-    melding.setAttribute("role", "status");
-    melding.textContent = "TESTVERSIE – dit is niet de echte Podcaststudio. Ingeleverde opnames komen wel echt aan.";
-    $("hoofd").prepend(melding);
-  }
 
   if (isConcept) {
     const melding = document.createElement("div");

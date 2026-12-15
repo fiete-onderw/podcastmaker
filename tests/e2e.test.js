@@ -1212,7 +1212,7 @@ async function main() {
     await context.close();
   });
 
-  await test("bedieningspaneel herkent de repository uit het adres; testsite toont TESTVERSIE", async () => {
+  await test("bedieningspaneel herkent de repository uit het adres; geen testmelding", async () => {
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     // Doe alsof de bestanden op GitHub Pages staan (zowel de echte als de testsite).
     await context.route("https://fiete-onderw.github.io/**", (route) => {
@@ -1226,9 +1226,10 @@ async function main() {
     await pagina.waitForSelector("#sectie-groepen");
     assert.strictEqual(await pagina.inputValue("#gh-eigenaar"), "fiete-onderw");
     assert.strictEqual(await pagina.inputValue("#gh-repo"), "podcastmaker-test");
-    assert.match(await pagina.textContent(".testversie-melding"), /TESTVERSIE/);
+    assert.strictEqual(await pagina.$(".testversie-melding"), null);
     await pagina.goto("https://fiete-onderw.github.io/podcastmaker-test/");
-    await pagina.waitForSelector(".testversie-melding");
+    await pagina.waitForSelector("#kop-start");
+    assert.strictEqual(await pagina.$(".testversie-melding"), null);
 
     await pagina.goto("https://fiete-onderw.github.io/podcastmaker/beheer.html");
     await pagina.waitForSelector("#sectie-groepen");
@@ -1237,6 +1238,39 @@ async function main() {
     await pagina.goto("https://fiete-onderw.github.io/podcastmaker/");
     await pagina.waitForSelector("#kop-start");
     assert.strictEqual(await pagina.$(".testversie-melding"), null);
+    await context.close();
+  });
+
+  await test("aanspreekvorm overal hetzelfde en **vet** in eigen teksten", async () => {
+    const { context, pagina, problemen } = await nieuwePagina({ config: {
+      APPS_SCRIPT_URL: "",
+      LEERKRACHT_AANSPREEKVORM: "juf Sofie",
+      TEKSTEN: { "uitleg-tekst": "Begin **elke regel** met een naam.", "titel-voorbeeld": "Bijvoorbeeld: **Japan**" }
+    } });
+    assert.strictEqual(await pagina.textContent("#knop-inleveren"), "✓ Inleveren bij juf Sofie");
+    assert.match(await pagina.textContent('[data-tekst="gmail-stap-2-uitleg"]'), /adressen van juf Sofie erin/);
+    assert.match(await pagina.textContent("#stilte-melding"), /Vraag dan juf Sofie\./);
+    assert.strictEqual(await pagina.evaluate(() => t("mail-aanhef")), "Hallo juf Sofie,");
+    assert.strictEqual(await pagina.evaluate(() => t("gmail-intro")), "Zo komt jullie podcast bij juf Sofie. Doe de stappen één voor één.");
+    assert.deepStrictEqual(await pagina.$$eval('[data-tekst="uitleg-tekst"] strong', (s) => s.map((x) => x.textContent)), ["elke regel"]);
+    assert.strictEqual(await pagina.textContent('[data-tekst="uitleg-tekst"]'), "Begin elke regel met een naam.");
+    assert.strictEqual(await pagina.getAttribute("#titel-invoer", "placeholder"), "Bijvoorbeeld: Japan", "geen sterretjes in een invulvak");
+    assert.strictEqual(await pagina.$('[data-tekst="uitleg-tekst"] script'), null);
+    assert.deepStrictEqual(problemen, []);
+    await context.close();
+
+    // Met de standaard (de meester) verandert er niets.
+    const r = await nieuwePagina();
+    assert.strictEqual(await r.pagina.textContent("#knop-inleveren"), "✓ Inleveren bij meester");
+    assert.strictEqual(await r.pagina.$$eval('[data-tekst="uitleg-tekst"] strong', (s) => s.length), 4, "standaarduitleg blijft vet");
+    await r.context.close();
+  });
+
+  await test("bedieningspaneel toont vetgedrukte standaardtekst met **sterretjes**", async () => {
+    const { context, pagina } = await openPaneel();
+    assert.strictEqual(await pagina.inputValue("#veld-TEKSTEN-uitleg-tekst"),
+      "Zet op **elke regel** eerst **wie** er praat, dan een **dubbele punt (:)**, en dan **wat** diegene zegt.");
+    assert.strictEqual(await pagina.textContent("#balk-tekst"), "Nog niets veranderd", "ongewijzigd = geen wijziging");
     await context.close();
   });
 
