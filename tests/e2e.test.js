@@ -1014,6 +1014,204 @@ async function main() {
     await context.close();
   });
 
+  // --- Q. Bedieningspaneel (beheer.html) ---
+  async function openPaneel() {
+    const context = await browser.newContext({ viewport: { width: 1366, height: 650 }, acceptDownloads: true, ignoreHTTPSErrors: true });
+    const pagina = await context.newPage();
+    const problemen = [];
+    pagina.on("console", (m) => { if (m.type() === "error") problemen.push("console: " + m.text()); });
+    pagina.on("pageerror", (f) => problemen.push("pageerror: " + f.message));
+    pagina.on("dialog", (d) => d.accept()); // "pagina verlaten?" bij het sluiten
+    await pagina.goto(`http://localhost:${APP_POORT}/beheer.html`);
+    await pagina.waitForSelector("#sectie-groepen");
+    return { context, pagina, problemen };
+  }
+  async function vulVeld(pagina, pad, waarde) {
+    const id = "#veld-" + pad.replace(/[^a-zA-Z0-9]/g, "-");
+    await pagina.fill(id, String(waarde));
+    await pagina.dispatchEvent(id, "change");
+  }
+
+  await test("bedieningspaneel laadt alle instellingen en alle teksten, zonder fouten", async () => {
+    const { context, pagina, problemen } = await openPaneel();
+    const secties = await pagina.$$eval(".beheer-sectie h2", (h) => h.map((x) => x.textContent));
+    for (const verwacht of ["Inleveren", "Groepen", "Opnemen", "Script en autocue", "Namen", "Kleuren", "Teksten – 1. Start", "Teksten – De mail"]) {
+      assert.ok(secties.includes(verwacht), "sectie ontbreekt: " + verwacht + " (" + secties.join(", ") + ")");
+    }
+    const aantalTekstvelden = await pagina.$$eval('.veld[data-pad^="TEKSTEN."]', (v) => v.length);
+    const aantalInHtml = (fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/data-tekst="/g) || []).length;
+    assert.ok(aantalTekstvelden >= aantalInHtml, "alle teksten aanpasbaar: " + aantalTekstvelden + " velden, " + aantalInHtml + " in index.html");
+    assert.strictEqual(await pagina.inputValue("#veld-GROEPEN"), "Groepje 1\nGroepje 2\nGroepje 3\nGroepje 4\nGroepje 5\nGroepje 6\nGroepje 7\nGroepje 8");
+    assert.strictEqual(await pagina.inputValue("#veld-TEKSTEN-start-kop"), "Welkom in de Podcaststudio!");
+    assert.strictEqual(await pagina.textContent("#balk-tekst"), "Nog niets veranderd");
+    assert.strictEqual(await pagina.isDisabled("#knop-github"), true, "opslaan kan pas na een wijziging");
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "7-beheer.png") });
+    console.log("      " + secties.length + " onderdelen, " + aantalTekstvelden + " tekstvelden");
+    assert.deepStrictEqual(problemen, []);
+    await context.close();
+  });
+
+  await test("bedieningspaneel: controles bij foute invoer blokkeren opslaan", async () => {
+    const { context, pagina } = await openPaneel();
+    await vulVeld(pagina, "GMAIL_ONTVANGERS", "r.zegers1@student.han.nl\ngeen-mailadres");
+    await vulVeld(pagina, "MAX_MINUTEN", 5);
+    await vulVeld(pagina, "WAARSCHUWING_MINUTEN_VOOR_EINDE", 6);
+    await vulVeld(pagina, "APPS_SCRIPT_URL", "https://script.google.com/macros/s/ABC/dev");
+    await vulVeld(pagina, "KLEUREN.sprekers.0", "#333333"); // donker op donker
+    const meldingen = await pagina.$$eval(".veld-melding .fout", (l) => l.map((x) => x.textContent));
+    const alles = meldingen.join("\n");
+    assert.match(alles, /Geen geldig mailadres: geen-mailadres/);
+    assert.match(alles, /korter zijn dan de maximale opnameduur/);
+    assert.match(alles, /\/dev-testlink/);
+    assert.match(alles, /Slecht te lezen op de autocue/);
+    assert.match(await pagina.textContent("#samenvatting"), /4 problemen/);
+    assert.strictEqual(await pagina.isDisabled("#knop-github"), true);
+    assert.strictEqual(await pagina.isDisabled("#knop-download"), true);
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "7-beheer-fouten.png") });
+    await context.close();
+  });
+
+  await test("bedieningspaneel: wijzigen → voorbeeld in de app (alleen deze computer)", async () => {
+    const { context, pagina } = await openPaneel();
+    await vulVeld(pagina, "GROEPEN", "De Leeuwen\nDe Tijgers");
+    await vulVeld(pagina, "MAX_MINUTEN", 5);
+    await vulVeld(pagina, "TEKSTEN.start-kop", "Welkom, podcastmakers!");
+    await vulVeld(pagina, "TEKSTEN.knop-inleveren", "✓ Inleveren bij de juf");
+    await vulVeld(pagina, "KLEUREN.hoofdkleur", "#0b6e4f");
+    await vulVeld(pagina, "LEERKRACHT_AANSPREEKVORM", "de juf");
+    assert.match(await pagina.textContent("#balk-tekst"), /^6 wijzigingen · nog niet opgeslagen$/);
+    assert.match(await pagina.textContent("#wijzigingen-lijst"), /Groepsnamen: Groepje 1, .*\s→\s+De Leeuwen, De Tijgers/);
+
+    const [voorbeeld] = await Promise.all([context.waitForEvent("page"), pagina.click("#knop-voorbeeld")]);
+    await voorbeeld.waitForSelector("#kop-start");
+    assert.ok(voorbeeld.url().endsWith("/index.html?concept=1"), voorbeeld.url());
+    assert.strictEqual(await voorbeeld.textContent("#kop-start"), "Welkom, podcastmakers!");
+    assert.deepStrictEqual(await voorbeeld.$$eval("#groep-keuze option", (o) => o.slice(1).map((x) => x.value)), ["De Leeuwen", "De Tijgers"]);
+    assert.strictEqual(await voorbeeld.textContent("#knop-inleveren"), "✓ Inleveren bij de juf");
+    assert.strictEqual(await voorbeeld.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--hoofdkleur").trim()), "#0b6e4f");
+    assert.strictEqual(await voorbeeld.evaluate(() => CONFIG.MAX_MINUTEN), 5);
+    assert.match(await voorbeeld.textContent(".concept-melding"), /Voorbeeld uit het bedieningspaneel/);
+    await voorbeeld.screenshot({ path: path.join(SCREENSHOTS, "7-voorbeeld.png") });
+
+    // Zonder ?concept ziet de site er nog gewoon uit zoals altijd.
+    const gewoon = await context.newPage();
+    await gewoon.goto(`http://localhost:${APP_POORT}/`);
+    assert.strictEqual(await gewoon.textContent("#kop-start"), "Welkom in de Podcaststudio!");
+
+    // Na herladen van het paneel: de vraag of je verder wilt met de wijzigingen.
+    await pagina.reload();
+    await pagina.waitForSelector("#concept-melding:not([hidden])");
+    await pagina.click("#knop-concept-verder");
+    assert.strictEqual(await pagina.inputValue("#veld-GROEPEN"), "De Leeuwen\nDe Tijgers");
+    await context.close();
+  });
+
+  await test("bedieningspaneel: gedownloade config.js is geldig en werkt in de app", async () => {
+    const { context, pagina } = await openPaneel();
+    await vulVeld(pagina, "GROEPEN", "De Leeuwen\nDe Tijgers\nDe Haaien");
+    await vulVeld(pagina, "TEKSTEN.start-kop", 'Welkom "podcastmakers" – met \\ en \' tekens!');
+    await vulVeld(pagina, "TEKSTEN.voorbeeld-script", "Ruben: Welkom bij onze podcast!\nGijs: Vandaag: de savanne.");
+    await vulVeld(pagina, "TEKSTEN.mail-aanhef", "Beste juf,");
+    await pagina.check("#veld-AUTOSCROLL-AAN");
+    const [dl] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#knop-download")]);
+    assert.strictEqual(dl.suggestedFilename(), "config.js");
+    const pad = path.join(TMP, "nieuwe-config.js");
+    await dl.saveAs(pad);
+    execFileSync("node", ["--check", pad]); // geldige JavaScript?
+    const nieuw = fs.readFileSync(pad, "utf8");
+    assert.match(nieuw, /\/\/ Groepsnamen\. Eén groep per regel/);
+
+    // De app met precies deze config.js.
+    const app = await context.newPage();
+    await app.route("**/config.js", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: nieuw }));
+    await app.goto(`http://localhost:${APP_POORT}/`);
+    assert.strictEqual(await app.textContent("#kop-start"), 'Welkom "podcastmakers" – met \\ en \' tekens!');
+    assert.deepStrictEqual(await app.$$eval("#groep-keuze option", (o) => o.slice(1).map((x) => x.value)), ["De Leeuwen", "De Tijgers", "De Haaien"]);
+    assert.strictEqual(await app.textContent(".voorbeeld"), "Ruben: Welkom bij onze podcast!\nGijs: Vandaag: de savanne.");
+    assert.strictEqual(await app.isChecked("#autoscroll-aan"), true);
+    assert.strictEqual(await app.evaluate(() => t("mail-aanhef")), "Beste juf,");
+    await context.close();
+  });
+
+  await test("bedieningspaneel: opslaan op GitHub (nagebootst) stuurt de juiste config.js", async () => {
+    const { context, pagina } = await openPaneel();
+    const origineel = fs.readFileSync(path.join(ROOT, "config.js"), "utf8");
+    const verzoeken = [];
+    let antwoordStatus = 200;
+    await context.route("https://api.github.com/**", async (route) => {
+      const r = route.request();
+      verzoeken.push({ methode: r.method(), url: r.url(), auth: r.headers()["authorization"], body: r.postData() });
+      if (r.method() === "GET") {
+        return route.fulfill({ status: antwoordStatus, contentType: "application/json",
+          body: JSON.stringify({ sha: "sha-123", content: Buffer.from(origineel).toString("base64").replace(/(.{60})/g, "$1\n") }) });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json",
+        body: JSON.stringify({ commit: { html_url: "https://github.com/fiete-onderw/podcastmaker/commit/abc" } }) });
+    });
+
+    await vulVeld(pagina, "GROEPEN", "De Leeuwen\nDe Tijgers");
+    await vulVeld(pagina, "TEKSTEN.sitenaam", "Podcaststudio 7/8");
+
+    // Zonder sleutel: duidelijke melding.
+    await pagina.click("#knop-github");
+    assert.match(await pagina.textContent("#github-uitslag"), /Vul eerst je GitHub-sleutel/);
+
+    // Verkeerde sleutel: 401.
+    antwoordStatus = 401;
+    await pagina.fill("#gh-token", "fout-token");
+    await pagina.click("#knop-github");
+    await pagina.click("#bevestig-ja");
+    await pagina.waitForFunction(() => /sleutel klopt niet/.test(document.querySelector("#github-uitslag").textContent));
+
+    // Goede sleutel: opslaan.
+    antwoordStatus = 200;
+    verzoeken.length = 0;
+    await pagina.fill("#gh-token", "github_pat_test123");
+    await pagina.click("#knop-github");
+    await pagina.click("#bevestig-ja");
+    await pagina.waitForFunction(() => /Opgeslagen!/.test(document.querySelector("#github-uitslag").textContent), null, { timeout: 5000 });
+    assert.deepStrictEqual(verzoeken.map((v) => v.methode), ["GET", "PUT"]);
+    assert.ok(verzoeken[0].url.startsWith("https://api.github.com/repos/fiete-onderw/podcastmaker/contents/config.js?ref=main"));
+    assert.strictEqual(verzoeken[1].auth, "Bearer github_pat_test123");
+    const body = JSON.parse(verzoeken[1].body);
+    assert.strictEqual(body.sha, "sha-123");
+    assert.strictEqual(body.branch, "main");
+    assert.match(body.message, /bedieningspaneel \(2 wijzigingen\)/);
+    const opgeslagen = Buffer.from(body.content, "base64").toString("utf8");
+    assert.match(opgeslagen, /"De Leeuwen",\n\s*"De Tijgers"/);
+    assert.match(opgeslagen, /"sitenaam": "Podcaststudio 7\/8"/);
+    const nieuwBestand = path.join(TMP, "github-config.js");
+    fs.writeFileSync(nieuwBestand, opgeslagen);
+    execFileSync("node", ["--check", nieuwBestand]);
+    assert.strictEqual(await pagina.textContent("#balk-tekst"), "Nog niets veranderd", "na opslaan is alles 'live'");
+    assert.strictEqual(await pagina.evaluate(() => localStorage.getItem("podcaststudio:concept")), null, "concept gewist");
+    assert.strictEqual(await pagina.evaluate(() => sessionStorage.getItem("podcaststudio:github-token")), null, "sleutel niet onthouden");
+    await pagina.screenshot({ path: path.join(SCREENSHOTS, "7-beheer-opgeslagen.png") });
+    await context.close();
+  });
+
+  await test("bedieningspaneel: config.js intussen veranderd op GitHub → eerst waarschuwen", async () => {
+    const { context, pagina } = await openPaneel();
+    const puts = [];
+    await context.route("https://api.github.com/**", async (route) => {
+      if (route.request().method() === "GET") {
+        return route.fulfill({ status: 200, contentType: "application/json",
+          body: JSON.stringify({ sha: "sha-nieuwer", content: Buffer.from("const CONFIG = { ANDERS: true };").toString("base64") }) });
+      }
+      puts.push(route.request().postData());
+      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    await vulVeld(pagina, "MAX_MINUTEN", 8);
+    await pagina.fill("#gh-token", "github_pat_test123");
+    await pagina.click("#knop-github");
+    await pagina.click("#bevestig-ja");
+    await pagina.waitForFunction(() => document.querySelector("#bevestig-titel").textContent.includes("intussen veranderd"));
+    await pagina.click("#bevestig-nee");
+    await pagina.waitForFunction(() => /Niet opgeslagen/.test(document.querySelector("#github-uitslag").textContent));
+    assert.strictEqual(puts.length, 0, "niets overschreven");
+    await context.close();
+  });
+
   // --- J. Toetsenbord ---
   await test("alles werkt met het toetsenbord en de focus is zichtbaar", async () => {
     const { context, pagina } = await nieuwePagina();
