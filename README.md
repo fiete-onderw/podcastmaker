@@ -16,6 +16,10 @@ hun leerkrachten.
 
 👉 **Instellen? Lees [HANDLEIDING.md](HANDLEIDING.md)** (stap voor stap, voor beginners).
 
+👉 **Iets aanpassen?** Open **`beheer.html`** (het bedieningspaneel):
+`https://fiete-onderw.github.io/podcastmaker/beheer.html`. Daar pas je instellingen, groepen, alle teksten
+en kleuren aan, zonder code.
+
 👉 **Alles nakijken?** Open de site met **`#controle`** erachter
 (`https://fiete-onderw.github.io/podcastmaker/#controle`) en klik op "Start de controle".
 
@@ -29,6 +33,8 @@ hun leerkrachten.
 | `config.js` | **De instellingen die jij aanpast:** `APPS_SCRIPT_URL`, `GEDEELDE_CODE`, `GMAIL_ONTVANGERS`, `GROEPEN`, `MAX_MINUTEN`, `WOORDEN_PER_MINUUT`. |
 | `apps-script/Code.gs` | De backend voor Google Apps Script: zet bestanden in Drive en stuurt een mail. |
 | `afbeeldingen/` | Icoon (`icoon.svg` + PNG's), `tegel.png` om te uploaden als tegel, en `deelafbeelding.jpg` voor linkvoorbeelden. `maak-afbeeldingen.js` maakt de PNG's opnieuw. |
+| `beheer.html`, `beheer.js` | Het bedieningspaneel: alles aanpassen, voorbeeld bekijken, opslaan op GitHub of `config.js` downloaden. |
+| `teksten.js` | Standaardteksten die de app zelf maakt (zoals de mail) en waar elke tekst op het scherm staat. |
 | `manifest.webmanifest` | Naam en iconen voor een snelkoppeling op de Chromebook. |
 | `tests/` | Automatische tests (optioneel). `nep-google.js` laat de echte Code.gs draaien met een nagebootste Drive en Gmail. |
 

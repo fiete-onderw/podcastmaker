@@ -13,6 +13,7 @@ Trek er de eerste keer ongeveer een uur voor uit, inclusief het testen op een Ch
 - [Controlepagina: alles in één keer nakijken](#controlepagina-alles-in-één-keer-nakijken)
 - [Tegel, snelkoppeling of link delen](#tegel-snelkoppeling-of-link-delen)
 - [Versturen met Gmail](#versturen-met-gmail)
+- [Bedieningspaneel: zelf alles aanpassen](#bedieningspaneel-zelf-alles-aanpassen)
 - [e. De map delen met Ruben](#e-de-map-delen-met-ruben)
 - [f. Testchecklist op een school-Chromebook](#f-testchecklist-op-een-school-chromebook-vóór-de-les)
 - [g. Privacy: opnames verwijderen na het project](#g-privacy-opnames-verwijderen-na-het-project)
@@ -227,6 +228,75 @@ Alle afbeeldingen staan in de map `afbeeldingen/`.
 
 Wil je het icoon veranderen? Pas `afbeeldingen/icoon.svg` aan en maak de PNG's opnieuw met
 `node afbeeldingen/maak-afbeeldingen.js` (zie de uitleg bovenin dat bestand).
+
+---
+
+## Bedieningspaneel: zelf alles aanpassen
+
+Open **`https://fiete-onderw.github.io/podcastmaker/beheer.html`**. Daar kun jij, of iemand die je helpt,
+de Podcaststudio aanpassen zonder code te kennen.
+
+**Wat kun je aanpassen?**
+
+| Onderdeel | Wat |
+|---|---|
+| Inleveren | Apps Script-URL, gedeelde code, Gmail-adressen, wachttijd |
+| Groepen | De groepsnamen (één per regel) |
+| Opnemen | Maximale duur, waarschuwing, aftellen, stiltewaarschuwing, geluidskwaliteit |
+| Script en autocue | Woorden per minuut, standaard lettergrootte, scrollsnelheid, automatisch scrollen aan/uit |
+| Namen | Naam van de leerkrachten, en hoe kinderen ze noemen ("de meester", "de juf") |
+| Kleuren | Hoofdkleur, achtergrond, autocue en de zes sprekerkleuren. Het paneel controleert of alles goed leesbaar blijft. |
+| Teksten | **Alle** vaste teksten op alle schermen (koppen, uitleg, knoppen, het voorbeeldscript), plus de tekst van de Gmail-mail |
+
+**Niet** in het paneel: de foutmeldingen in de app (alleen de aanspreekvorm "de meester" past zich aan), en de
+instellingen van Apps Script (`Code.gs`). Die pas je aan in de Apps Script-editor.
+
+**Zo werkt het:**
+
+1. **Pas aan.** Een rood ✗ betekent: zo kan het niet. Je kunt dan niet opslaan. Een oranje ! betekent: het kan,
+   maar kijk even.
+2. **Voorbeeld bekijken.** De site opent met jouw wijzigingen, **alleen op die computer**. De kinderen merken niets.
+   Je wijzigingen blijven op die computer bewaard, ook als je het tabblad sluit.
+3. **Opslaan.** Er zijn twee manieren:
+   - **Opslaan op GitHub**: met één klik, als je een GitHub-sleutel hebt (zie hieronder).
+   - **Download config.js**: open `config.js` op github.com (branch `main`) → potloodje → alles vervangen
+     door de inhoud van het gedownloade bestand → *Commit changes*.
+
+   Na een paar minuten (soms tot 10) zien alle Chromebooks de wijzigingen. Herlaad met **Ctrl+Shift+R** en
+   kijk na met de [controlepagina](#controlepagina-alles-in-één-keer-nakijken).
+
+### Een GitHub-sleutel (token) maken: voor jezelf
+
+1. Ga op github.com naar je profielfoto → **Settings** → helemaal onderaan **Developer settings** →
+   **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. **Naam:** `Podcaststudio-paneel`. **Expiration:** bijvoorbeeld 90 dagen.
+3. **Repository access:** *Only select repositories* → kies **podcastmaker**.
+4. **Permissions** → **Repository permissions** → **Contents** → **Read and write**. Verder niets.
+5. Klik op **Generate token** en kopieer de sleutel. Je ziet hem maar één keer.
+6. Plak hem in het bedieningspaneel bij "GitHub-sleutel".
+
+**Ga zorgvuldig met de sleutel om:** het is een wachtwoord voor je repository. Stuur hem nooit via WhatsApp of
+mail en zet hem nergens in een bestand. Het paneel stuurt de sleutel alleen naar GitHub. Het onthoudt hem
+alleen als je dat aanvinkt, en dan alleen tot je het tabblad sluit. Ben je klaar met het project? Verwijder de
+sleutel dan op dezelfde plek in GitHub.
+
+### Een klasgenoot laten helpen
+
+Een klasgenoot kan altijd het paneel openen, aanpassen, het voorbeeld bekijken en **config.js downloaden**.
+Die stuurt dat bestand dan naar jou, en jij zet het op GitHub. Dit is de veiligste manier.
+
+Wil je dat een klasgenoot zelf kan opslaan, dan wordt het lastiger. Eerlijk gezegd:
+
+- Je moet de klasgenoot eerst toevoegen als *collaborator*: repository → **Settings** → **Collaborators** → **Add people**.
+- Een *fine-grained token* van een klasgenoot werkt volgens GitHub **niet** op een repository van iemand anders
+  (alleen op eigen repositories of die van een organisatie). De klasgenoot heeft dan een *classic token* nodig met het
+  vinkje **public_repo**. Zo'n sleutel geeft wel schrijfrechten op **alle** openbare repositories waar die klasgenoot
+  bij kan. Kies dus een korte geldigheid (7 dagen) en verwijder de sleutel daarna.
+- Alternatief: zet de repository in een GitHub-**organisatie** en maak de klasgenoot lid. Dan kan die wel een
+  fine-grained token maken voor alleen deze repository.
+
+**Wie kan het paneel zien?** Iedereen die het adres kent, ook kinderen. Zonder GitHub-sleutel kan niemand iets
+veranderen aan de echte site. Een voorbeeld en een download blijven op die ene computer.
 
 ---
 
