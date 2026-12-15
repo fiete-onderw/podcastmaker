@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <!-- Zoekmachines hoeven deze pagina niet te tonen. -->
+  <meta name="robots" content="noindex, nofollow">
+  <!--
+    Beveiliging: deze pagina laadt alleen eigen bestanden en mag alleen
+    verbinding maken met de eigen site en met GitHub (om op te slaan).
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Bedieningspaneel – Podcaststudio</title>
+  <link rel="icon" href="afbeeldingen/icoon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="beheer">
+  <a class="skiplink" href="#hoofd">Ga meteen naar de inhoud</a>
+
+  <header class="kop">
+    <p class="logo"><img class="logo-icoon" src="afbeeldingen/icoon.svg" alt="" width="36" height="36"> Bedieningspaneel</p>
+    <nav class="beheer-kopnav" aria-label="Snel naar">
+      <a href="index.html">Naar de Podcaststudio</a>
+      <a href="index.html#controle">Controlepagina</a>
+    </nav>
+  </header>
+
+  <main id="hoofd" class="beheer-main">
+    <h1>Bedieningspaneel</h1>
+    <p class="intro">Hier pas je alles van de Podcaststudio aan: de instellingen, de groepen,
+      alle teksten op de schermen en de kleuren. Je hoeft geen code te kennen.</p>
+
+    <div class="kaart beheer-uitleg">
+      <h2>Zo werkt het</h2>
+      <ol>
+        <li><strong>Pas aan</strong> wat je wilt. Fouten en aandachtspunten zie je meteen bij het veld.</li>
+        <li><strong>Bekijk een voorbeeld.</strong> Dat werkt alleen op deze computer; de kinderen merken er nog niets van.</li>
+        <li><strong>Sla op</strong> onderaan: direct op GitHub (met een eigen sleutel), of download
+          <code>config.js</code> en zet die zelf op GitHub. Na een paar minuten (soms tot 10) zien alle Chromebooks de wijzigingen.</li>
+      </ol>
+      <p class="tip">Niet hier aan te passen: de instellingen in Apps Script (<code>Code.gs</code>: mailadressen,
+        Drive-map, groepen voor de backend). Die pas je aan in de Apps Script-editor.</p>
+    </div>
+
+    <div id="laad-fout" class="melding fout" role="alert" hidden></div>
+
+    <div id="concept-melding" class="melding info" role="status" hidden>
+      <p id="concept-tekst"></p>
+      <div class="knoppenrij">
+        <button id="knop-concept-verder" class="knop" type="button">Verder met die wijzigingen</button>
+        <button id="knop-concept-weg" class="knop klein" type="button">Weggooien</button>
+      </div>
+    </div>
+
+    <nav class="kaart beheer-inhoud" aria-label="Onderdelen van het bedieningspaneel">
+      <h2>Onderdelen</h2>
+      <ul id="inhoud-lijst"></ul>
+    </nav>
+
+    <form id="beheer-formulier" novalidate></form>
+
+    <!-- ============ Controleren en opslaan ============ -->
+    <section id="opslaan" class="kaart beheer-sectie" aria-labelledby="kop-opslaan">
+      <h2 id="kop-opslaan">Controleren en opslaan</h2>
+      <p id="samenvatting" class="controle-uitslag" role="status"></p>
+      <div id="problemen-lijst"></div>
+      <h3>Wat er verandert</h3>
+      <ul id="wijzigingen-lijst" class="wijzigingen-lijst"></ul>
+
+      <div class="knoppenrij">
+        <button id="knop-voorbeeld" class="knop groot" type="button">👁 Voorbeeld bekijken</button>
+        <button id="knop-download" class="knop groot" type="button">⬇ Download config.js</button>
+        <button id="knop-kopieer" class="knop" type="button">Kopieer config.js</button>
+        <span class="vuller"></span>
+        <button id="knop-terugzetten" class="knop klein" type="button">Alle wijzigingen terugdraaien</button>
+      </div>
+      <p id="actie-uitslag" class="goed" role="status" hidden></p>
+
+      <h3>Opslaan op GitHub</h3>
+      <p>Hiervoor heb je een <strong>GitHub-sleutel (token)</strong> nodig met schrijfrechten op deze
+        repository. Hoe je die maakt, staat in de handleiding bij "Bedieningspaneel". De sleutel wordt
+        alleen naar GitHub gestuurd en nergens in de site bewaard.</p>
+      <div class="github-velden">
+        <label for="gh-eigenaar">Eigenaar</label>
+        <input id="gh-eigenaar" type="text" value="fiete-onderw" autocomplete="off" spellcheck="false">
+        <label for="gh-repo">Repository</label>
+        <input id="gh-repo" type="text" value="podcastmaker" autocomplete="off" spellcheck="false">
+        <label for="gh-branch">Branch (de site komt van <code>main</code>)</label>
+        <input id="gh-branch" type="text" value="main" autocomplete="off" spellcheck="false">
+        <label for="gh-token">GitHub-sleutel (token)</label>
+        <input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_… of ghp_…">
+      </div>
+      <label class="vinkje"><input id="gh-onthoud" type="checkbox"> Onthoud de sleutel tot ik dit tabblad sluit</label>
+      <div class="knoppenrij">
+        <button id="knop-github" class="knop groot hoofdknop" type="button">☁ Opslaan op GitHub</button>
+      </div>
+      <p id="github-uitslag" class="controle-uitslag" role="status" hidden></p>
+    </section>
+  </main>
+
+  <!-- Balk onderin: altijd zien hoeveel er verandert -->
+  <div class="beheer-balk" role="region" aria-label="Stand van de wijzigingen">
+    <span id="balk-tekst">Nog niets veranderd</span>
+    <a class="knop" href="#opslaan">Naar opslaan ↓</a>
+  </div>
+
+  <dialog id="bevestig-dialoog" aria-labelledby="bevestig-titel" aria-describedby="bevestig-tekst">
+    <h2 id="bevestig-titel"></h2>
+    <p id="bevestig-tekst"></p>
+    <div class="knoppenrij">
+      <button id="bevestig-nee" class="knop groot" type="button" autofocus>Nee, terug</button>
+      <button id="bevestig-ja" class="knop groot gevaar" type="button">Ja</button>
+    </div>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="teksten.js"></script>
+  <script src="beheer.js"></script>
+</body>
+</html>
